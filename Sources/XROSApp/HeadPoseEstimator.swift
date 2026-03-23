@@ -2,14 +2,14 @@ import Foundation
 
 final class HeadPoseEstimator {
     private let pitchScale = 0.6
-    private let yawScale = 14.0
+    private let yawScale = 38.0
     private let rollScale = 0.45
     private let pitchLimit = 18.0
-    private let yawLimit = 70.0
+    private let yawLimit = 120.0
     private let rollLimit = 10.0
     private let complementaryAlpha = 0.985
-    private let smoothingTimeConstant: TimeInterval = 0.2
-    private let stationaryDeadbandDegrees = 0.18
+    private let smoothingTimeConstant: TimeInterval = 0.14
+    private let stationaryDeadbandDegrees = 0.15
 
     private var isCalibrating = false
     private var calibrationRequestedAt: Date?

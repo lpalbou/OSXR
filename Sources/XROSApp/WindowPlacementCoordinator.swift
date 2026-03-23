@@ -49,8 +49,8 @@ final class WindowPlacementCoordinator {
 
     private func targetFrame(for monitor: MonitorSurface) -> CGRect {
         var bounds = CGDisplayBounds(monitor.id)
-        bounds = bounds.insetBy(dx: 24, dy: 28)
-        bounds.origin.y += 8
+        bounds = bounds.insetBy(dx: 12, dy: 18)
+        bounds.origin.y += 6
         return bounds
     }
 

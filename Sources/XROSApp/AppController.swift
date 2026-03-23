@@ -5,7 +5,8 @@ import Foundation
 final class AppController: NSObject, NSApplicationDelegate {
     private enum PreferenceKey {
         static let layoutMode = "xr-os.layoutMode"
-        static let zoomPreset = "xr-os.zoomPreset"
+        static let screenSizePreset = "xr-os.screenSizePreset"
+        static let screenDistancePreset = "xr-os.screenDistancePreset"
     }
 
     private let sceneState = SceneState()
@@ -235,17 +236,29 @@ final class AppController: NSObject, NSApplicationDelegate {
         layoutMenuItem.submenu = layoutSubmenu
         menu.addItem(layoutMenuItem)
 
-        let zoomMenuItem = NSMenuItem(title: "Zoom", action: nil, keyEquivalent: "")
-        let zoomSubmenu = NSMenu(title: "Zoom")
-        WorkspaceZoomPreset.allCases.forEach { preset in
-            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectZoomAction(_:)), keyEquivalent: "")
+        let sizeMenuItem = NSMenuItem(title: "Screen Size", action: nil, keyEquivalent: "")
+        let sizeSubmenu = NSMenu(title: "Screen Size")
+        WorkspaceScreenSizePreset.allCases.forEach { preset in
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectScreenSizeAction(_:)), keyEquivalent: "")
             item.target = self
             item.tag = preset.rawValue
-            item.state = sceneState.zoomPreset == preset ? .on : .off
-            zoomSubmenu.addItem(item)
+            item.state = sceneState.screenSizePreset == preset ? .on : .off
+            sizeSubmenu.addItem(item)
         }
-        zoomMenuItem.submenu = zoomSubmenu
-        menu.addItem(zoomMenuItem)
+        sizeMenuItem.submenu = sizeSubmenu
+        menu.addItem(sizeMenuItem)
+
+        let distanceMenuItem = NSMenuItem(title: "Screen Distance", action: nil, keyEquivalent: "")
+        let distanceSubmenu = NSMenu(title: "Screen Distance")
+        WorkspaceScreenDistancePreset.allCases.forEach { preset in
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectScreenDistanceAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = preset.rawValue
+            item.state = sceneState.screenDistancePreset == preset ? .on : .off
+            distanceSubmenu.addItem(item)
+        }
+        distanceMenuItem.submenu = distanceSubmenu
+        menu.addItem(distanceMenuItem)
 
         menu.addItem(NSMenuItem(title: "Center", action: #selector(recenterAction), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Calibrate", action: #selector(recalibrateAction), keyEquivalent: ""))
@@ -300,14 +313,28 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     @objc
-    private func selectZoomAction(_ sender: NSMenuItem) {
-        guard let preset = WorkspaceZoomPreset(rawValue: sender.tag),
-              sceneState.zoomPreset != preset
+    private func selectScreenSizeAction(_ sender: NSMenuItem) {
+        guard let preset = WorkspaceScreenSizePreset(rawValue: sender.tag),
+              sceneState.screenSizePreset != preset
         else {
             return
         }
 
-        sceneState.zoomPreset = preset
+        sceneState.screenSizePreset = preset
+        persistPreferences()
+        sceneState.resetLayout()
+        populateStatusMenu(statusMenu ?? NSMenu())
+    }
+
+    @objc
+    private func selectScreenDistanceAction(_ sender: NSMenuItem) {
+        guard let preset = WorkspaceScreenDistancePreset(rawValue: sender.tag),
+              sceneState.screenDistancePreset != preset
+        else {
+            return
+        }
+
+        sceneState.screenDistancePreset = preset
         persistPreferences()
         sceneState.resetLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
@@ -519,15 +546,19 @@ final class AppController: NSObject, NSApplicationDelegate {
         if let savedLayout = WorkspaceLayoutMode(rawValue: defaults.integer(forKey: PreferenceKey.layoutMode)) {
             sceneState.layoutMode = savedLayout
         }
-        if let savedZoom = WorkspaceZoomPreset(rawValue: defaults.integer(forKey: PreferenceKey.zoomPreset)) {
-            sceneState.zoomPreset = savedZoom
+        if let savedSize = WorkspaceScreenSizePreset(rawValue: defaults.integer(forKey: PreferenceKey.screenSizePreset)) {
+            sceneState.screenSizePreset = savedSize
+        }
+        if let savedDistance = WorkspaceScreenDistancePreset(rawValue: defaults.integer(forKey: PreferenceKey.screenDistancePreset)) {
+            sceneState.screenDistancePreset = savedDistance
         }
     }
 
     private func persistPreferences() {
         let defaults = UserDefaults.standard
         defaults.set(sceneState.layoutMode.rawValue, forKey: PreferenceKey.layoutMode)
-        defaults.set(sceneState.zoomPreset.rawValue, forKey: PreferenceKey.zoomPreset)
+        defaults.set(sceneState.screenSizePreset.rawValue, forKey: PreferenceKey.screenSizePreset)
+        defaults.set(sceneState.screenDistancePreset.rawValue, forKey: PreferenceKey.screenDistancePreset)
     }
 
     private func presentTransientOverlay(_ message: String) {

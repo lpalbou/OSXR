@@ -140,27 +140,42 @@ enum WorkspaceLayoutMode: Int, CaseIterable {
     }
 }
 
-enum WorkspaceZoomPreset: Int, CaseIterable {
-    case zoom200 = 200
-    case zoom150 = 150
-    case zoom100 = 100
-    case zoom50 = 50
+enum WorkspaceScreenSizePreset: Int, CaseIterable {
+    case size40 = 40
+    case size55 = 55
+    case size70 = 70
+    case size85 = 85
+    case size100 = 100
+    case size115 = 115
+    case size130 = 130
 
-    var scale: Float {
-        switch self {
-        case .zoom200:
-            return 1.22
-        case .zoom150:
-            return 1.1
-        case .zoom100:
-            return 1.0
-        case .zoom50:
-            return 0.82
-        }
+    var diagonalInches: Float {
+        Float(rawValue)
+    }
+
+    var widthMeters: Float {
+        let diagonalMeters = diagonalInches * 0.0254
+        return diagonalMeters * (16 / sqrt(337))
     }
 
     var menuTitle: String {
-        "\(rawValue)%"
+        "\(rawValue)in"
+    }
+}
+
+enum WorkspaceScreenDistancePreset: Int, CaseIterable {
+    case distance120 = 120
+    case distance160 = 160
+    case distance200 = 200
+    case distance240 = 240
+    case distance280 = 280
+
+    var meters: Float {
+        Float(rawValue) / 100
+    }
+
+    var menuTitle: String {
+        String(format: "%.2fm", meters)
     }
 }
 
@@ -169,26 +184,29 @@ final class SceneState {
     var activeMonitorID: CGDirectDisplayID?
     var statusMessage: String = "Booting XR workspace..."
     var layoutMode: WorkspaceLayoutMode = .threeScreens
-    var zoomPreset: WorkspaceZoomPreset = .zoom150
+    var screenSizePreset: WorkspaceScreenSizePreset = .size55
+    var screenDistancePreset: WorkspaceScreenDistancePreset = .distance200
 
     func resetLayout() {
-        let zoom = zoomPreset.scale
+        let widthMeters = screenSizePreset.widthMeters
+        let distanceMeters = screenDistancePreset.meters
+        let interScreenGapMeters = min(max(widthMeters * 0.08, 0.08), 0.18)
+        let adjacentSeparationRadians = 2 * atan((Double(widthMeters + interScreenGapMeters)) / (2 * Double(distanceMeters)))
+        let adjacentSeparationDegrees = Float(adjacentSeparationRadians * 180 / .pi)
 
         for index in monitors.indices {
+            monitors[index].pitchDegrees = 0
+            monitors[index].distanceMeters = distanceMeters
+            monitors[index].widthMeters = widthMeters
+
             switch layoutMode {
             case .twoScreens:
-                let yaw: Float = index == 0 ? -22 : 22
+                let yaw: Float = index == 0 ? -(adjacentSeparationDegrees * 0.5) : (adjacentSeparationDegrees * 0.5)
                 monitors[index].yawDegrees = yaw
-                monitors[index].pitchDegrees = 0
-                monitors[index].distanceMeters = 1.18
-                monitors[index].widthMeters = 0.92 * zoom
             case .threeScreens:
-                let yaws: [Float] = [-35, 0, 35]
+                let yaws: [Float] = [-adjacentSeparationDegrees, 0, adjacentSeparationDegrees]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
-                monitors[index].pitchDegrees = 0
-                monitors[index].distanceMeters = 1.22
-                monitors[index].widthMeters = 0.72 * zoom
             }
         }
     }

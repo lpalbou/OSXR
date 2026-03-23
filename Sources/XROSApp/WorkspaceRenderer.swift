@@ -12,6 +12,12 @@ private struct ShaderUniforms {
     var mvp: simd_float4x4
 }
 
+@MainActor
+private final class XRWorkspaceWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
 
@@ -194,7 +200,7 @@ final class WorkspaceWindowController {
         overlayLabel.layer?.cornerRadius = 10
         contentView.addSubview(overlayLabel)
 
-        window = NSWindow(
+        window = XRWorkspaceWindow(
             contentRect: workspaceFrame,
             styleMask: [.borderless],
             backing: .buffered,
@@ -204,10 +210,11 @@ final class WorkspaceWindowController {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.level = .screenSaver
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenPrimary]
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .transient, .ignoresCycle]
         window.backgroundColor = .black
         window.ignoresMouseEvents = true
         window.isOpaque = true
+        window.isExcludedFromWindowsMenu = true
         window.contentView = contentView
     }
 
