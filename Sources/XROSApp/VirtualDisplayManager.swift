@@ -1,0 +1,72 @@
+import CoreGraphics
+import Foundation
+import XRVirtualDisplayBridge
+
+enum VirtualDisplayManagerError: LocalizedError {
+    case privateAPIUnavailable
+    case creationFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .privateAPIUnavailable:
+            return "The private CGVirtualDisplay API is unavailable on this macOS version."
+        case .creationFailed(let message):
+            return message
+        }
+    }
+}
+
+final class VirtualDisplayManager {
+    func createDefaultWorkspace(layoutMode: WorkspaceLayoutMode) throws -> [MonitorSurface] {
+        guard XRVirtualDisplayBridgeIsAvailable() else {
+            throw VirtualDisplayManagerError.privateAPIUnavailable
+        }
+
+        let desiredNames: [String]
+        switch layoutMode {
+        case .twoScreens:
+            desiredNames = ["XR Left", "XR Right"]
+        case .threeScreens:
+            desiredNames = ["XR Left", "XR Center", "XR Right"]
+        }
+
+        // macOS currently places these private virtual displays in reverse creation order,
+        // so create them right-to-left and then return them in the user-facing order.
+        let creationOrder = Array(desiredNames.reversed())
+        var created: [MonitorSurface] = []
+
+        for name in creationOrder {
+            var error: NSError?
+            let displayID = XRVirtualDisplayBridgeCreate(
+                1920,
+                1080,
+                110,
+                60,
+                false,
+                name,
+                &error
+            )
+
+            if displayID == 0 {
+                throw VirtualDisplayManagerError.creationFailed(error?.localizedDescription ?? "Unknown virtual display error.")
+            }
+
+            created.append(MonitorSurface(
+                id: displayID,
+                name: name,
+                pixelSize: CGSize(width: 1920, height: 1080),
+                yawDegrees: 0,
+                pitchDegrees: 0,
+                distanceMeters: 1.1,
+                widthMeters: 1.0
+            ))
+        }
+
+        let byName = Dictionary(uniqueKeysWithValues: created.map { ($0.name, $0) })
+        return desiredNames.compactMap { byName[$0] }
+    }
+
+    func destroyAll() {
+        XRVirtualDisplayBridgeDestroyAll()
+    }
+}

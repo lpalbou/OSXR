@@ -1,0 +1,497 @@
+{
+  "builtTestProducts" : [
+
+  ],
+  "copyCommands" : {
+
+  },
+  "explicitTargetDependencyImportCheckingMode" : {
+    "none" : {
+
+    }
+  },
+  "generatedSourceTargetSet" : [
+
+  ],
+  "pluginDescriptions" : [
+
+  ],
+  "swiftCommands" : {
+    "C.XROSApp-arm64-apple-macosx26.0-debug.module" : {
+      "executable" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "fileList" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources",
+      "importPath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules",
+      "inputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources"
+        }
+      ],
+      "isLibrary" : false,
+      "moduleName" : "XROSApp",
+      "moduleOutputPath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules/XROSApp.swiftmodule",
+      "objects" : [
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o"
+      ],
+      "otherArguments" : [
+        "-target",
+        "arm64-apple-macosx13.0",
+        "-incremental",
+        "-enable-batch-mode",
+        "-serialize-diagnostics",
+        "-index-store-path",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/index/store",
+        "-Onone",
+        "-enable-testing",
+        "-j18",
+        "-DSWIFT_PACKAGE",
+        "-DDEBUG",
+        "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+        "-Xcc",
+        "-fmodule-map-file=/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/module.modulemap",
+        "-Xcc",
+        "-I",
+        "-Xcc",
+        "/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/include",
+        "-module-cache-path",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/ModuleCache",
+        "-parseable-output",
+        "-Xfrontend",
+        "-entry-point-function-name",
+        "-Xfrontend",
+        "XROSApp_main",
+        "-color-diagnostics",
+        "-swift-version",
+        "6",
+        "-plugin-path",
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+        "-sdk",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+        "-F",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-F",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
+        "-I",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-L",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+        "-g",
+        "-Xcc",
+        "-isysroot",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+        "-Xcc",
+        "-F",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+        "-Xcc",
+        "-F",
+        "-Xcc",
+        "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
+        "-Xcc",
+        "-fPIC",
+        "-Xcc",
+        "-g",
+        "-package-name",
+        "xr_os"
+      ],
+      "outputFileMapPath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/output-file-map.json",
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules/XROSApp.swiftmodule"
+        }
+      ],
+      "prepareForIndexing" : false,
+      "sources" : [
+        "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift"
+      ],
+      "tempsPath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build",
+      "wholeModuleOptimization" : false
+    }
+  },
+  "swiftFrontendCommands" : {
+
+  },
+  "swiftTargetScanArgs" : {
+    "XROSApp" : [
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "-module-name",
+      "XROSApp",
+      "-package-name",
+      "xr_os",
+      "-c",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift",
+      "-I",
+      "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules",
+      "-target",
+      "arm64-apple-macosx13.0",
+      "-incremental",
+      "-enable-batch-mode",
+      "-serialize-diagnostics",
+      "-index-store-path",
+      "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/index/store",
+      "-Onone",
+      "-enable-testing",
+      "-j18",
+      "-DSWIFT_PACKAGE",
+      "-DDEBUG",
+      "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+      "-Xcc",
+      "-fmodule-map-file=/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/module.modulemap",
+      "-Xcc",
+      "-I",
+      "-Xcc",
+      "/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/include",
+      "-module-cache-path",
+      "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/ModuleCache",
+      "-parseable-output",
+      "-Xfrontend",
+      "-entry-point-function-name",
+      "-Xfrontend",
+      "XROSApp_main",
+      "-color-diagnostics",
+      "-swift-version",
+      "6",
+      "-plugin-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
+      "-I",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-L",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-g",
+      "-Xcc",
+      "-isysroot",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk",
+      "-Xcc",
+      "-F",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-Xcc",
+      "-F",
+      "-Xcc",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
+      "-Xcc",
+      "-fPIC",
+      "-Xcc",
+      "-g",
+      "-package-name",
+      "xr_os",
+      "-driver-use-frontend-path",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+    ]
+  },
+  "targetDependencyMap" : {
+    "XROSApp" : [
+      "XRVirtualDisplayBridge"
+    ],
+    "XRVirtualDisplayBridge" : [
+
+    ]
+  },
+  "testDiscoveryCommands" : {
+
+  },
+  "testEntryPointCommands" : {
+
+  },
+  "traitConfiguration" : {
+    "default" : {
+
+    }
+  },
+  "writeCommands" : {
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<sources-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift"
+        }
+      ],
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources"
+    },
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt" : {
+      "alwaysOutOfDate" : true,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<swift-get-version>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+        }
+      ],
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
+    },
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<entitlement-plist>"
+        },
+        {
+          "kind" : "virtual",
+          "name" : "<com.apple.security.get-task-allow>"
+        }
+      ],
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist"
+    },
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<link-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"
+        }
+      ],
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList"
+    }
+  }
+}

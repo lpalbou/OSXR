@@ -1,0 +1,4 @@
+module XRVirtualDisplayBridge {
+    umbrella header "/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/include/XRVirtualDisplayBridge.h"
+    export *
+}
