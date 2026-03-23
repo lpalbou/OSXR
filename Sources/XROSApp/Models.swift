@@ -39,6 +39,7 @@ struct MonitorSurface: Identifiable, Sendable {
     var pitchDegrees: Float
     var distanceMeters: Float
     var widthMeters: Float
+    var lateralOffsetMeters: Float
 
     var aspectRatio: Float {
         let width = max(Float(pixelSize.width), 1)
@@ -51,12 +52,7 @@ struct MonitorSurface: Identifiable, Sendable {
     }
 
     var centerPosition: simd_float3 {
-        let yaw = yawDegrees.radians
-        let pitch = pitchDegrees.radians
-        let x = sinf(yaw) * cosf(pitch) * distanceMeters
-        let y = sinf(pitch) * distanceMeters
-        let z = -cosf(yaw) * cosf(pitch) * distanceMeters
-        return simd_float3(x, y, z)
+        simd_float3(lateralOffsetMeters, 0, -distanceMeters)
     }
 
     var modelMatrix: simd_float4x4 {
@@ -105,8 +101,15 @@ struct MonitorSurface: Identifiable, Sendable {
     }
 
     private var planeBasis: (right: simd_float3, up: simd_float3, normal: simd_float3) {
-        let center = centerPosition
-        let normal = simd_normalize(-center)
+        let yaw = yawDegrees.radians
+        let pitch = pitchDegrees.radians
+        let normal = simd_normalize(
+            simd_float3(
+                -sinf(yaw) * cosf(pitch),
+                -sinf(pitch),
+                cosf(yaw) * cosf(pitch)
+            )
+        )
         let upSeed = simd_float3(0, 1, 0)
         var right = simd_cross(upSeed, normal)
         if simd_length_squared(right) < 0.0001 {
@@ -186,27 +189,31 @@ final class SceneState {
     var layoutMode: WorkspaceLayoutMode = .threeScreens
     var screenSizePreset: WorkspaceScreenSizePreset = .size55
     var screenDistancePreset: WorkspaceScreenDistancePreset = .distance200
+    private let minimalVisibleGapMeters: Float = 0.008
 
     func resetLayout() {
         let widthMeters = screenSizePreset.widthMeters
         let distanceMeters = screenDistancePreset.meters
-        let interScreenGapMeters = min(max(widthMeters * 0.08, 0.08), 0.18)
-        let adjacentSeparationRadians = 2 * atan((Double(widthMeters + interScreenGapMeters)) / (2 * Double(distanceMeters)))
-        let adjacentSeparationDegrees = Float(adjacentSeparationRadians * 180 / .pi)
+        let interScreenGapMeters = min(max(widthMeters * 0.0025, minimalVisibleGapMeters), 0.016)
+        let step = widthMeters + interScreenGapMeters
 
         for index in monitors.indices {
             monitors[index].pitchDegrees = 0
-            monitors[index].distanceMeters = distanceMeters
             monitors[index].widthMeters = widthMeters
+            monitors[index].distanceMeters = distanceMeters
 
             switch layoutMode {
             case .twoScreens:
-                let yaw: Float = index == 0 ? -(adjacentSeparationDegrees * 0.5) : (adjacentSeparationDegrees * 0.5)
+                let yaw: Float = index == 0 ? -12 : 12
+                let lateralOffset: Float = index == 0 ? -(step * 0.5) : (step * 0.5)
                 monitors[index].yawDegrees = yaw
+                monitors[index].lateralOffsetMeters = lateralOffset
             case .threeScreens:
-                let yaws: [Float] = [-adjacentSeparationDegrees, 0, adjacentSeparationDegrees]
+                let yaws: [Float] = [-14, 0, 14]
+                let offsets: [Float] = [-step, 0, step]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
+                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
             }
         }
     }

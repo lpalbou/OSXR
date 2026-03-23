@@ -59,6 +59,8 @@ final class VirtualDisplayManager {
                 pitchDegrees: 0,
                 distanceMeters: 1.1,
                 widthMeters: 1.0
+                ,
+                lateralOffsetMeters: 0
             ))
         }
 

@@ -2,14 +2,15 @@ import Foundation
 
 final class HeadPoseEstimator {
     private let pitchScale = 0.6
-    private let yawScale = 38.0
+    private let yawScale = 96.0
     private let rollScale = 0.45
     private let pitchLimit = 18.0
-    private let yawLimit = 120.0
+    private let yawLimit = 180.0
     private let rollLimit = 10.0
     private let complementaryAlpha = 0.985
-    private let smoothingTimeConstant: TimeInterval = 0.14
-    private let stationaryDeadbandDegrees = 0.15
+    private let yawSmoothingTimeConstant: TimeInterval = 0.06
+    private let pitchRollSmoothingTimeConstant: TimeInterval = 0.12
+    private let stationaryDeadbandDegrees = 0.1
 
     private var isCalibrating = false
     private var calibrationRequestedAt: Date?
@@ -174,10 +175,11 @@ final class HeadPoseEstimator {
             return
         }
 
-        let alpha = min(max(dt / (smoothingTimeConstant + dt), 0.01), 1.0)
-        filteredPitch = smoothedAngle(from: filteredPitch, to: targetPitch, alpha: alpha)
-        filteredYaw = smoothedAngle(from: filteredYaw, to: targetYaw, alpha: alpha)
-        filteredRoll = smoothedAngle(from: filteredRoll, to: targetRoll, alpha: alpha)
+        let yawAlpha = min(max(dt / (yawSmoothingTimeConstant + dt), 0.01), 1.0)
+        let pitchRollAlpha = min(max(dt / (pitchRollSmoothingTimeConstant + dt), 0.01), 1.0)
+        filteredPitch = smoothedAngle(from: filteredPitch, to: targetPitch, alpha: pitchRollAlpha)
+        filteredYaw = smoothedAngle(from: filteredYaw, to: targetYaw, alpha: yawAlpha)
+        filteredRoll = smoothedAngle(from: filteredRoll, to: targetRoll, alpha: pitchRollAlpha)
     }
 
     private func shortestAngleDelta(from current: Double, to target: Double) -> Double {
