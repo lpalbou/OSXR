@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 
 @MainActor
@@ -7,6 +8,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         static let layoutMode = "xr-os.layoutMode"
         static let screenSizePreset = "xr-os.screenSizePreset"
         static let screenDistancePreset = "xr-os.screenDistancePreset"
+        static let anglePreset = "xr-os.anglePreset"
+        static let curvePreset = "xr-os.curvePreset"
     }
 
     private let sceneState = SceneState()
@@ -112,6 +115,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             let monitors = try virtualDisplayManager.createDefaultWorkspace(layoutMode: sceneState.layoutMode)
             allVirtualMonitors = monitors
             applyCurrentLayout()
+            scheduleCursorPlacement(force: true, afterNanoseconds: 250_000_000)
             scheduleInitialWindowPlacement()
 
             let resolvedCaptureCoordinator = try ScreenCaptureCoordinator(device: resolvedWindowController.renderer.device)
@@ -251,6 +255,30 @@ final class AppController: NSObject, NSApplicationDelegate {
         distanceMenuItem.submenu = distanceSubmenu
         menu.addItem(distanceMenuItem)
 
+        let angleMenuItem = NSMenuItem(title: "Angle", action: nil, keyEquivalent: "")
+        let angleSubmenu = NSMenu(title: "Angle")
+        WorkspaceAnglePreset.allCases.forEach { preset in
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectAngleAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = preset.rawValue
+            item.state = sceneState.anglePreset == preset ? .on : .off
+            angleSubmenu.addItem(item)
+        }
+        angleMenuItem.submenu = angleSubmenu
+        menu.addItem(angleMenuItem)
+
+        let curveMenuItem = NSMenuItem(title: "Curve", action: nil, keyEquivalent: "")
+        let curveSubmenu = NSMenu(title: "Curve")
+        WorkspaceCurvePreset.allCases.forEach { preset in
+            let item = NSMenuItem(title: preset.menuTitle, action: #selector(selectCurveAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = preset.rawValue
+            item.state = sceneState.curvePreset == preset ? .on : .off
+            curveSubmenu.addItem(item)
+        }
+        curveMenuItem.submenu = curveSubmenu
+        menu.addItem(curveMenuItem)
+
         menu.addItem(NSMenuItem(title: "Center", action: #selector(recenterAction), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Calibrate", action: #selector(recalibrateAction), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quitAction), keyEquivalent: ""))
@@ -301,6 +329,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         persistPreferences()
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
+        scheduleCursorPlacement(force: true)
         scheduleWindowPlacementRefresh()
     }
 
@@ -316,6 +345,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         persistPreferences()
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
+        scheduleCursorPlacement(force: false)
     }
 
     @objc
@@ -327,6 +357,36 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         sceneState.screenDistancePreset = preset
+        persistPreferences()
+        applyCurrentLayout()
+        populateStatusMenu(statusMenu ?? NSMenu())
+        scheduleCursorPlacement(force: false)
+    }
+
+    @objc
+    private func selectAngleAction(_ sender: NSMenuItem) {
+        guard let preset = WorkspaceAnglePreset(rawValue: sender.tag),
+              sceneState.anglePreset != preset
+        else {
+            return
+        }
+
+        sceneState.anglePreset = preset
+        persistPreferences()
+        applyCurrentLayout()
+        populateStatusMenu(statusMenu ?? NSMenu())
+        scheduleCursorPlacement(force: false)
+    }
+
+    @objc
+    private func selectCurveAction(_ sender: NSMenuItem) {
+        guard let preset = WorkspaceCurvePreset(rawValue: sender.tag),
+              sceneState.curvePreset != preset
+        else {
+            return
+        }
+
+        sceneState.curvePreset = preset
         persistPreferences()
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
@@ -540,6 +600,12 @@ final class AppController: NSObject, NSApplicationDelegate {
         if let savedDistance = WorkspaceScreenDistancePreset(rawValue: defaults.integer(forKey: PreferenceKey.screenDistancePreset)) {
             sceneState.screenDistancePreset = savedDistance
         }
+        if let savedAngle = WorkspaceAnglePreset(rawValue: defaults.integer(forKey: PreferenceKey.anglePreset)) {
+            sceneState.anglePreset = savedAngle
+        }
+        if let savedCurve = WorkspaceCurvePreset(rawValue: defaults.integer(forKey: PreferenceKey.curvePreset)) {
+            sceneState.curvePreset = savedCurve
+        }
     }
 
     private func persistPreferences() {
@@ -547,6 +613,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         defaults.set(sceneState.layoutMode.rawValue, forKey: PreferenceKey.layoutMode)
         defaults.set(sceneState.screenSizePreset.rawValue, forKey: PreferenceKey.screenSizePreset)
         defaults.set(sceneState.screenDistancePreset.rawValue, forKey: PreferenceKey.screenDistancePreset)
+        defaults.set(sceneState.anglePreset.rawValue, forKey: PreferenceKey.anglePreset)
+        defaults.set(sceneState.curvePreset.rawValue, forKey: PreferenceKey.curvePreset)
     }
 
     private func presentTransientOverlay(_ message: String) {
@@ -577,6 +645,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func applyCurrentLayout() {
         sceneState.monitors = visibleMonitors(for: sceneState.layoutMode)
         sceneState.resetLayout()
+        applyVirtualDisplayArrangement()
     }
 
     private func visibleMonitors(for mode: WorkspaceLayoutMode) -> [MonitorSurface] {
@@ -599,6 +668,99 @@ final class AppController: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: delay)
             windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
+        }
+    }
+
+    private func applyVirtualDisplayArrangement() {
+        guard allVirtualMonitors.count >= 2 else {
+            return
+        }
+
+        let monitorsByName = Dictionary(uniqueKeysWithValues: allVirtualMonitors.map { ($0.name, $0) })
+        guard let centerMonitor = monitorsByName["XR Center"],
+              let rightMonitor = monitorsByName["XR Right"]
+        else {
+            return
+        }
+
+        var configuration: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&configuration) == .success,
+              let configuration
+        else {
+            return
+        }
+
+        let centerBounds = CGDisplayBounds(centerMonitor.id)
+        let centerWidth = Int32(centerBounds.width.rounded())
+        let centerHeight = Int32(centerBounds.height.rounded())
+        let hiddenYOffset = -(centerHeight + 240)
+
+        switch sceneState.layoutMode {
+        case .twoScreens:
+            CGConfigureDisplayOrigin(configuration, centerMonitor.id, 0, 0)
+            CGConfigureDisplayOrigin(configuration, rightMonitor.id, centerWidth, 0)
+            if let leftMonitor = monitorsByName["XR Left"] {
+                CGConfigureDisplayOrigin(configuration, leftMonitor.id, 0, hiddenYOffset)
+            }
+        case .threeScreens:
+            guard let leftMonitor = monitorsByName["XR Left"] else {
+                CGCancelDisplayConfiguration(configuration)
+                return
+            }
+            let leftBounds = CGDisplayBounds(leftMonitor.id)
+            let leftWidth = Int32(leftBounds.width.rounded())
+            CGConfigureDisplayOrigin(configuration, leftMonitor.id, 0, 0)
+            CGConfigureDisplayOrigin(configuration, centerMonitor.id, leftWidth, 0)
+            CGConfigureDisplayOrigin(configuration, rightMonitor.id, leftWidth + Int32(centerBounds.width.rounded()), 0)
+        }
+
+        let result = CGCompleteDisplayConfiguration(configuration, .forAppOnly)
+        if result != .success {
+            CGCancelDisplayConfiguration(configuration)
+        }
+    }
+
+    private func scheduleCursorPlacement(force: Bool, afterNanoseconds delay: UInt64 = 120_000_000) {
+        guard !sceneState.monitors.isEmpty else {
+            return
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            placeCursorInsideVisibleWorkspaceIfNeeded(force: force)
+        }
+    }
+
+    private func placeCursorInsideVisibleWorkspaceIfNeeded(force: Bool) {
+        guard let event = CGEvent(source: nil) else {
+            return
+        }
+
+        let cursorLocation = event.location
+        let visibleBounds = sceneState.monitors.map { CGDisplayBounds($0.id) }
+        let cursorAlreadyVisible = visibleBounds.contains { bounds in
+            bounds.contains(cursorLocation)
+        }
+
+        guard force || !cursorAlreadyVisible else {
+            return
+        }
+
+        guard let targetMonitor = preferredCursorMonitor() else {
+            return
+        }
+
+        let bounds = CGDisplayBounds(targetMonitor.id)
+        let targetLocation = CGPoint(x: bounds.midX, y: bounds.midY)
+        CGWarpMouseCursorPosition(targetLocation)
+    }
+
+    private func preferredCursorMonitor() -> MonitorSurface? {
+        switch sceneState.layoutMode {
+        case .twoScreens:
+            return sceneState.monitors.first
+        case .threeScreens:
+            return sceneState.monitors.first(where: { $0.name == "XR Center" }) ?? sceneState.monitors.first
         }
     }
 }

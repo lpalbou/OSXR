@@ -37,6 +37,7 @@ struct MonitorSurface: Identifiable, Sendable {
     var pixelSize: CGSize
     var yawDegrees: Float
     var radialAngleDegrees: Float?
+    var curvatureDegrees: Float
     var pitchDegrees: Float
     var distanceMeters: Float
     var widthMeters: Float
@@ -64,8 +65,8 @@ struct MonitorSurface: Identifiable, Sendable {
         let basis = planeBasis
         let center = centerPosition
         return simd_float4x4(
-            SIMD4<Float>(basis.right.x * widthMeters, basis.right.y * widthMeters, basis.right.z * widthMeters, 0),
-            SIMD4<Float>(basis.up.x * heightMeters, basis.up.y * heightMeters, basis.up.z * heightMeters, 0),
+            SIMD4<Float>(basis.right.x, basis.right.y, basis.right.z, 0),
+            SIMD4<Float>(basis.up.x, basis.up.y, basis.up.z, 0),
             SIMD4<Float>(basis.normal.x, basis.normal.y, basis.normal.z, 0),
             SIMD4<Float>(center.x, center.y, center.z, 1)
         )
@@ -187,6 +188,44 @@ enum WorkspaceScreenDistancePreset: Int, CaseIterable {
     }
 }
 
+enum WorkspaceAnglePreset: Int, CaseIterable {
+    case angle0 = 0
+    case angle15 = 15
+    case angle35 = 35
+    case angle45 = 45
+    case angle60 = 60
+    case angle75 = 75
+
+    var degrees: Float {
+        Float(rawValue)
+    }
+
+    var menuTitle: String {
+        "\(rawValue)°"
+    }
+}
+
+enum WorkspaceCurvePreset: Int, CaseIterable {
+    case curve0 = 0
+    case curve5 = 5
+    case curve10 = 10
+    case curve15 = 15
+    case curve20 = 20
+    case curve25 = 25
+    case curve30 = 30
+    case curve35 = 35
+    case curve40 = 40
+    case curve45 = 45
+
+    var degrees: Float {
+        Float(rawValue)
+    }
+
+    var menuTitle: String {
+        "\(rawValue)°"
+    }
+}
+
 final class SceneState {
     var monitors: [MonitorSurface] = []
     var activeMonitorID: CGDirectDisplayID?
@@ -194,35 +233,41 @@ final class SceneState {
     var layoutMode: WorkspaceLayoutMode = .threeScreens
     var screenSizePreset: WorkspaceScreenSizePreset = .size55
     var screenDistancePreset: WorkspaceScreenDistancePreset = .distance200
+    var anglePreset: WorkspaceAnglePreset = .angle35
+    var curvePreset: WorkspaceCurvePreset = .curve15
     private let minimalVisibleGapMeters: Float = 0.004
 
     func resetLayout() {
         let widthMeters = screenSizePreset.widthMeters
         let distanceMeters = screenDistancePreset.meters
         let interScreenGapMeters = min(max(widthMeters * 0.0015, minimalVisibleGapMeters), 0.01)
-        let step = widthMeters + interScreenGapMeters
-        let halfSpan = step * 0.5
-        let minimumThreeScreenStepDegrees = (2 * asinf(min(0.98, halfSpan / max(distanceMeters, 0.01)))).degrees
+        let adjacentAngleDegrees = max(anglePreset.degrees, 0)
+        let curveDegrees = curvePreset.degrees
 
         for index in monitors.indices {
             monitors[index].pitchDegrees = 0
             monitors[index].widthMeters = widthMeters
             monitors[index].distanceMeters = distanceMeters
+            monitors[index].curvatureDegrees = curveDegrees
 
             switch layoutMode {
             case .twoScreens:
-                let yaw: Float = index == 0 ? -12 : 12
-                let lateralOffset: Float = index == 0 ? -(step * 0.5) : (step * 0.5)
-                monitors[index].yawDegrees = yaw
-                monitors[index].radialAngleDegrees = nil
-                monitors[index].lateralOffsetMeters = lateralOffset
-            case .threeScreens:
-                let sideAngle = max(28, minimumThreeScreenStepDegrees)
-                let yaws: [Float] = [-sideAngle, 0, sideAngle]
+                let halfAngle = adjacentAngleDegrees * 0.5
+                let centerOffset = interScreenGapMeters * 0.5 + cosf(halfAngle.radians) * widthMeters * 0.5
+                let yaws: [Float] = [-halfAngle, halfAngle]
+                let offsets: [Float] = [-centerOffset, centerOffset]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
-                monitors[index].radialAngleDegrees = yaws[resolvedIndex]
-                monitors[index].lateralOffsetMeters = 0
+                monitors[index].radialAngleDegrees = nil
+                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
+            case .threeScreens:
+                let sideOffset = widthMeters * 0.5 + interScreenGapMeters + cosf(adjacentAngleDegrees.radians) * widthMeters * 0.5
+                let yaws: [Float] = [-adjacentAngleDegrees, 0, adjacentAngleDegrees]
+                let offsets: [Float] = [-sideOffset, 0, sideOffset]
+                let resolvedIndex = min(index, yaws.count - 1)
+                monitors[index].yawDegrees = yaws[resolvedIndex]
+                monitors[index].radialAngleDegrees = nil
+                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
             }
         }
     }

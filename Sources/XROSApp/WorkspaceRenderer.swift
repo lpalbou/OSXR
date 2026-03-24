@@ -9,7 +9,9 @@ private struct TexturedVertex {
 }
 
 private struct ShaderUniforms {
-    var mvp: simd_float4x4
+    var viewProjectionMatrix: simd_float4x4
+    var modelMatrix: simd_float4x4
+    var surfaceParameters: SIMD4<Float>
 }
 
 @MainActor
@@ -29,6 +31,7 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     private let pipelineState: MTLRenderPipelineState
     private let depthStencilState: MTLDepthStencilState
     private let vertexBuffer: MTLBuffer
+    private let vertexCount: Int
     private let placeholderTexture: MTLTexture
 
     init(device: MTLDevice, sceneState: SceneState, headPoseEstimator: HeadPoseEstimator) throws {
@@ -57,23 +60,17 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         self.depthStencilState = depthStencilState
         self.commandQueue = commandQueue
 
-        let quadVertices = [
-            TexturedVertex(position: SIMD2<Float>(-0.5, -0.5), uv: SIMD2<Float>(0, 1)),
-            TexturedVertex(position: SIMD2<Float>(0.5, -0.5), uv: SIMD2<Float>(1, 1)),
-            TexturedVertex(position: SIMD2<Float>(-0.5, 0.5), uv: SIMD2<Float>(0, 0)),
-            TexturedVertex(position: SIMD2<Float>(0.5, -0.5), uv: SIMD2<Float>(1, 1)),
-            TexturedVertex(position: SIMD2<Float>(0.5, 0.5), uv: SIMD2<Float>(1, 0)),
-            TexturedVertex(position: SIMD2<Float>(-0.5, 0.5), uv: SIMD2<Float>(0, 0)),
-        ]
+        let panelVertices = Self.makePanelMesh(horizontalSegments: 48, verticalSegments: 6)
 
         guard let vertexBuffer = device.makeBuffer(
-            bytes: quadVertices,
-            length: MemoryLayout<TexturedVertex>.stride * quadVertices.count,
+            bytes: panelVertices,
+            length: MemoryLayout<TexturedVertex>.stride * panelVertices.count,
             options: []
         ) else {
             throw NSError(domain: "xr-os.renderer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal vertex buffer."])
         }
         self.vertexBuffer = vertexBuffer
+        self.vertexCount = panelVertices.count
         placeholderTexture = Self.makePlaceholderTexture(device: device)
 
         super.init()
@@ -93,7 +90,7 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         let pose = headPoseEstimator.currentPose
         let aspect = max(Float(view.drawableSize.width / max(view.drawableSize.height, 1)), 0.5)
         let projection = simd_float4x4.perspective(fovYRadians: Float(55).radians, aspect: aspect, near: 0.01, far: 100)
-        let viewMatrix = pose.viewMatrix
+        let viewProjectionMatrix = projection * pose.viewMatrix
 
         renderPassDescriptor.depthAttachment.texture = view.depthStencilTexture
         renderPassDescriptor.depthAttachment.loadAction = .clear
@@ -105,10 +102,14 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         encoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
 
         for monitor in sceneState.monitors {
-            var uniforms = ShaderUniforms(mvp: projection * viewMatrix * monitor.modelMatrix)
+            var uniforms = ShaderUniforms(
+                viewProjectionMatrix: viewProjectionMatrix,
+                modelMatrix: monitor.modelMatrix,
+                surfaceParameters: SIMD4<Float>(monitor.widthMeters, monitor.heightMeters, monitor.curvatureDegrees.radians, 0)
+            )
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<ShaderUniforms>.stride, index: 1)
             encoder.setFragmentTexture(captureCoordinator?.latestTexture(for: monitor.id) ?? placeholderTexture, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertexCount)
         }
 
         encoder.endEncoding()
@@ -130,6 +131,37 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         return texture
     }
 
+    private static func makePanelMesh(horizontalSegments: Int, verticalSegments: Int) -> [TexturedVertex] {
+        let resolvedHorizontalSegments = max(horizontalSegments, 1)
+        let resolvedVerticalSegments = max(verticalSegments, 1)
+        var vertices: [TexturedVertex] = []
+        vertices.reserveCapacity(resolvedHorizontalSegments * resolvedVerticalSegments * 6)
+
+        for verticalIndex in 0 ..< resolvedVerticalSegments {
+            let v0 = Float(verticalIndex) / Float(resolvedVerticalSegments)
+            let v1 = Float(verticalIndex + 1) / Float(resolvedVerticalSegments)
+            let y0 = (0.5 - v0)
+            let y1 = (0.5 - v1)
+
+            for horizontalIndex in 0 ..< resolvedHorizontalSegments {
+                let u0 = Float(horizontalIndex) / Float(resolvedHorizontalSegments)
+                let u1 = Float(horizontalIndex + 1) / Float(resolvedHorizontalSegments)
+                let x0 = u0 - 0.5
+                let x1 = u1 - 0.5
+
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x0, y1), uv: SIMD2<Float>(u0, v1)))
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x1, y1), uv: SIMD2<Float>(u1, v1)))
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x0, y0), uv: SIMD2<Float>(u0, v0)))
+
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x1, y1), uv: SIMD2<Float>(u1, v1)))
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x1, y0), uv: SIMD2<Float>(u1, v0)))
+                vertices.append(TexturedVertex(position: SIMD2<Float>(x0, y0), uv: SIMD2<Float>(u0, v0)))
+            }
+        }
+
+        return vertices
+    }
+
     private static let shaderSource = """
     #include <metal_stdlib>
     using namespace metal;
@@ -140,7 +172,9 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     };
 
     struct ShaderUniforms {
-        float4x4 mvp;
+        float4x4 viewProjectionMatrix;
+        float4x4 modelMatrix;
+        float4 surfaceParameters;
     };
 
     struct VertexOut {
@@ -151,7 +185,24 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]], constant ShaderUniforms& uniforms [[buffer(1)]], uint vertexID [[vertex_id]]) {
         VertexIn in = vertices[vertexID];
         VertexOut out;
-        out.position = uniforms.mvp * float4(in.position, 0.0, 1.0);
+        float widthMeters = uniforms.surfaceParameters.x;
+        float heightMeters = uniforms.surfaceParameters.y;
+        float curvatureRadians = uniforms.surfaceParameters.z;
+
+        float3 localPosition;
+        if (fabs(curvatureRadians) > 0.0001) {
+            float theta = in.position.x * curvatureRadians;
+            float radius = widthMeters / max(fabs(curvatureRadians), 0.0001);
+            localPosition = float3(
+                sin(theta) * radius,
+                in.position.y * heightMeters,
+                (1.0 - cos(theta)) * radius
+            );
+        } else {
+            localPosition = float3(in.position.x * widthMeters, in.position.y * heightMeters, 0.0);
+        }
+
+        out.position = uniforms.viewProjectionMatrix * uniforms.modelMatrix * float4(localPosition, 1.0);
         out.uv = in.uv;
         return out;
     }

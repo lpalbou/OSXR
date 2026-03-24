@@ -51,6 +51,7 @@ final class VirtualDisplayManager {
                 pixelSize: CGSize(width: 1920, height: 1080),
                 yawDegrees: 0,
                 radialAngleDegrees: nil,
+                curvatureDegrees: 0,
                 pitchDegrees: 0,
                 distanceMeters: 1.1,
                 widthMeters: 1.0,
