@@ -6,6 +6,7 @@ import Foundation
 final class WindowPlacementCoordinator {
     private struct WindowCandidate {
         let pid: pid_t
+        let currentBounds: CGRect
     }
 
     private let excludedOwners: Set<String> = [
@@ -35,6 +36,30 @@ final class WindowPlacementCoordinator {
         }
     }
 
+    func rescueWindowsToVisibleMonitors(_ monitors: [MonitorSurface]) {
+        guard AXIsProcessTrusted(), !monitors.isEmpty else {
+            return
+        }
+
+        let orderedMonitors = preferredMonitorOrder(from: monitors)
+        let allowedDisplayIDs = Set(monitors.map(\.id))
+        let targetFrames = orderedMonitors.map(targetFrame(for:))
+        let rescueCandidates = windowsOutsideVisibleMonitors(allowedDisplayIDs: allowedDisplayIDs)
+        guard !rescueCandidates.isEmpty, !targetFrames.isEmpty else {
+            return
+        }
+
+        var frameIndex = 0
+        for candidate in rescueCandidates {
+            guard let window = preferredWindow(for: candidate.pid) else {
+                continue
+            }
+            let targetFrame = targetFrames[frameIndex % targetFrames.count]
+            frameIndex += 1
+            move(window: window, to: targetFrame)
+        }
+    }
+
     private func preferredMonitorOrder(from monitors: [MonitorSurface]) -> [MonitorSurface] {
         let sorted = monitors.sorted { lhs, rhs in
             lhs.yawDegrees < rhs.yawDegrees
@@ -55,6 +80,19 @@ final class WindowPlacementCoordinator {
     }
 
     private func visibleWindowCandidates(limit: Int) -> [WindowCandidate] {
+        visibleWindowCandidates(limit: limit, filter: { _ in true })
+    }
+
+    private func windowsOutsideVisibleMonitors(allowedDisplayIDs: Set<CGDirectDisplayID>) -> [WindowCandidate] {
+        visibleWindowCandidates(limit: Int.max) { candidate in
+            guard let currentDisplayID = displayID(containing: candidate.currentBounds.center) else {
+                return true
+            }
+            return !allowedDisplayIDs.contains(currentDisplayID)
+        }
+    }
+
+    private func visibleWindowCandidates(limit: Int, filter: (WindowCandidate) -> Bool) -> [WindowCandidate] {
         guard let rawList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return []
         }
@@ -78,8 +116,13 @@ final class WindowPlacementCoordinator {
                 continue
             }
 
+            let candidate = WindowCandidate(pid: pid, currentBounds: bounds)
+            guard filter(candidate) else {
+                continue
+            }
+
             seenPIDs.insert(pid)
-            candidates.append(WindowCandidate(pid: pid))
+            candidates.append(candidate)
 
             if candidates.count >= limit {
                 break
@@ -148,5 +191,15 @@ final class WindowPlacementCoordinator {
             return nil
         }
         return value
+    }
+
+    private func displayID(containing point: CGPoint) -> CGDirectDisplayID? {
+        DisplayCatalog.allDisplays().first(where: { $0.bounds.contains(point) })?.id
+    }
+}
+
+private extension CGRect {
+    var center: CGPoint {
+        CGPoint(x: midX, y: midY)
     }
 }

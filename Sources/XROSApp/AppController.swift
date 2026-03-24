@@ -23,6 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var allVirtualMonitors: [MonitorSurface] = []
     private var hotkeyCenter: HotkeyCenter?
     private var overlayTimer: Timer?
+    private var windowRescueTimer: Timer?
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var imuStatus: IMUConnectionStatus = .disconnected("Waiting for XREAL One Pro IMU link...")
@@ -47,6 +48,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         buildStatusMenu()
         startHotkeys()
         startOverlayTimer()
+        startWindowRescueTimer()
 
         Task { @MainActor in
             await startOrPromptWorkspace()
@@ -55,6 +57,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         overlayTimer?.invalidate()
+        windowRescueTimer?.invalidate()
         hotkeyCenter?.stop()
         captureCoordinator?.stop()
         imuClient.stop()
@@ -164,6 +167,11 @@ final class AppController: NSObject, NSApplicationDelegate {
         overlayTimer = Timer.scheduledTimer(timeInterval: 0.1, target: self, selector: #selector(handleOverlayTimer), userInfo: nil, repeats: true)
     }
 
+    private func startWindowRescueTimer() {
+        windowRescueTimer?.invalidate()
+        windowRescueTimer = Timer.scheduledTimer(timeInterval: 0.75, target: self, selector: #selector(handleWindowRescueTimer), userInfo: nil, repeats: true)
+    }
+
     @objc
     private func handleOverlayTimer() {
         if workspaceWindowController == nil, hasAllRequiredPermissions {
@@ -172,6 +180,14 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
         }
         refreshOverlay()
+    }
+
+    @objc
+    private func handleWindowRescueTimer() {
+        guard workspaceWindowController != nil else {
+            return
+        }
+        windowPlacementCoordinator.rescueWindowsToVisibleMonitors(sceneState.monitors)
     }
 
     private func refreshOverlay() {
@@ -668,6 +684,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: delay)
             windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
+            windowPlacementCoordinator.rescueWindowsToVisibleMonitors(sceneState.monitors)
         }
     }
 
