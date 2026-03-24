@@ -22,13 +22,7 @@ final class VirtualDisplayManager {
             throw VirtualDisplayManagerError.privateAPIUnavailable
         }
 
-        let desiredNames: [String]
-        switch layoutMode {
-        case .twoScreens:
-            desiredNames = ["XR Left", "XR Right"]
-        case .threeScreens:
-            desiredNames = ["XR Left", "XR Center", "XR Right"]
-        }
+        let desiredNames = ["XR Left", "XR Center", "XR Right"]
 
         // macOS currently places these private virtual displays in reverse creation order,
         // so create them right-to-left and then return them in the user-facing order.
@@ -56,10 +50,10 @@ final class VirtualDisplayManager {
                 name: name,
                 pixelSize: CGSize(width: 1920, height: 1080),
                 yawDegrees: 0,
+                radialAngleDegrees: nil,
                 pitchDegrees: 0,
                 distanceMeters: 1.1,
-                widthMeters: 1.0
-                ,
+                widthMeters: 1.0,
                 lateralOffsetMeters: 0
             ))
         }

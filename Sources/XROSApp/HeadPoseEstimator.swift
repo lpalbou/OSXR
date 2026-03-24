@@ -1,14 +1,14 @@
 import Foundation
 
 final class HeadPoseEstimator {
-    private let pitchScale = 0.6
-    private let yawScale = 96.0
+    private let pitchScale = 1.0
+    private let yawScale = 128.0
     private let rollScale = 0.45
-    private let pitchLimit = 18.0
+    private let pitchLimit = 35.0
     private let yawLimit = 180.0
     private let rollLimit = 10.0
     private let complementaryAlpha = 0.985
-    private let yawSmoothingTimeConstant: TimeInterval = 0.06
+    private let yawSmoothingTimeConstant: TimeInterval = 0.045
     private let pitchRollSmoothingTimeConstant: TimeInterval = 0.12
     private let stationaryDeadbandDegrees = 0.1
 
@@ -109,7 +109,7 @@ final class HeadPoseEstimator {
         HeadPose(
             yawRadians: -Float(filteredYaw * .pi / 180),
             pitchRadians: -Float(filteredPitch * .pi / 180),
-            rollRadians: -Float(filteredRoll * .pi / 180)
+            rollRadians: Float(filteredRoll * .pi / 180)
         )
     }
 

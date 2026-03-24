@@ -17,7 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     private var workspaceWindowController: WorkspaceWindowController?
     private var captureCoordinator: ScreenCaptureCoordinator?
-    private var focusRouter: FocusRouter?
+    private var allVirtualMonitors: [MonitorSurface] = []
     private var hotkeyCenter: HotkeyCenter?
     private var overlayTimer: Timer?
     private var statusItem: NSStatusItem?
@@ -52,7 +52,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         overlayTimer?.invalidate()
-        focusRouter?.stop()
         hotkeyCenter?.stop()
         captureCoordinator?.stop()
         imuClient.stop()
@@ -100,8 +99,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         var windowController: WorkspaceWindowController?
         var captureCoordinator: ScreenCaptureCoordinator?
-        var focusRouter: FocusRouter?
-
         do {
             let resolvedWindowController = try WorkspaceWindowController(
                 screen: targetScreen,
@@ -113,8 +110,8 @@ final class AppController: NSObject, NSApplicationDelegate {
             workspaceWindowController = resolvedWindowController
 
             let monitors = try virtualDisplayManager.createDefaultWorkspace(layoutMode: sceneState.layoutMode)
-            sceneState.monitors = monitors
-            sceneState.resetLayout()
+            allVirtualMonitors = monitors
+            applyCurrentLayout()
             scheduleInitialWindowPlacement()
 
             let resolvedCaptureCoordinator = try ScreenCaptureCoordinator(device: resolvedWindowController.renderer.device)
@@ -129,21 +126,15 @@ final class AppController: NSObject, NSApplicationDelegate {
                 nextCaptureRetryAt = Date().addingTimeInterval(1.5)
             }
 
-            let resolvedFocusRouter = FocusRouter(sceneState: sceneState, headPoseEstimator: headPoseEstimator)
-            resolvedFocusRouter.start()
-            focusRouter = resolvedFocusRouter
-            self.focusRouter = resolvedFocusRouter
-
             imuClient.start()
             beginCalibration()
         } catch {
             captureCoordinator?.stop()
-            focusRouter?.stop()
             windowController?.window.close()
             workspaceWindowController = nil
             self.captureCoordinator = nil
-            self.focusRouter = nil
             captureStatusMessage = nil
+            allVirtualMonitors = []
             sceneState.monitors = []
             sceneState.activeMonitorID = nil
             virtualDisplayManager.destroyAll()
@@ -199,7 +190,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         sceneState.statusMessage = overlayText ?? "XR workspace ready on \(xrDisplayName)"
         workspaceWindowController?.setOverlayText(overlayText)
-        statusItem?.button?.contentTintColor = sceneState.activeMonitorID == nil ? nil : .systemBlue
+        statusItem?.button?.contentTintColor = nil
         statusItem?.button?.toolTip = sceneState.statusMessage
     }
 
@@ -308,8 +299,9 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         sceneState.layoutMode = mode
         persistPreferences()
+        applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
-        presentTransientOverlay("Layout will apply after relaunching xr-os.")
+        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -322,7 +314,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         sceneState.screenSizePreset = preset
         persistPreferences()
-        sceneState.resetLayout()
+        applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
     }
 
@@ -336,7 +328,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         sceneState.screenDistancePreset = preset
         persistPreferences()
-        sceneState.resetLayout()
+        applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
     }
 
@@ -384,11 +376,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func teardownWorkspace() {
         captureCoordinator?.stop()
         captureCoordinator = nil
-        focusRouter?.stop()
-        focusRouter = nil
         workspaceWindowController?.window.close()
         workspaceWindowController = nil
         captureStatusMessage = nil
+        allVirtualMonitors = []
         sceneState.monitors = []
         sceneState.activeMonitorID = nil
         hasPlacedInitialWindows = false
@@ -406,7 +397,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         teardownWorkspace()
-        try? await Task.sleep(nanoseconds: 750_000_000)
+        await waitForVirtualDisplays(count: 0)
         isBootingWorkspace = true
         await bootWorkspace()
         isBootingWorkspace = false
@@ -463,10 +454,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         hasPlacedInitialWindows = true
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 900_000_000)
-            windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
-        }
+        scheduleWindowPlacementRefresh(afterNanoseconds: 900_000_000)
     }
 
     private func handleRecalibrateShortcut() {
@@ -573,6 +561,44 @@ final class AppController: NSObject, NSApplicationDelegate {
             if self.sceneState.statusMessage == message {
                 self.workspaceWindowController?.setOverlayText(nil)
             }
+        }
+    }
+
+    private func waitForVirtualDisplays(count targetCount: Int) async {
+        for _ in 0 ..< 24 {
+            let currentCount = DisplayCatalog.allDisplays().filter(\.isVirtual).count
+            if currentCount == targetCount {
+                return
+            }
+            try? await Task.sleep(nanoseconds: 125_000_000)
+        }
+    }
+
+    private func applyCurrentLayout() {
+        sceneState.monitors = visibleMonitors(for: sceneState.layoutMode)
+        sceneState.resetLayout()
+    }
+
+    private func visibleMonitors(for mode: WorkspaceLayoutMode) -> [MonitorSurface] {
+        switch mode {
+        case .twoScreens:
+            if allVirtualMonitors.count >= 3 {
+                return [allVirtualMonitors[1], allVirtualMonitors[2]]
+            }
+            return Array(allVirtualMonitors.prefix(2))
+        case .threeScreens:
+            return allVirtualMonitors
+        }
+    }
+
+    private func scheduleWindowPlacementRefresh(afterNanoseconds delay: UInt64 = 350_000_000) {
+        guard workspaceWindowController != nil else {
+            return
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
         }
     }
 }

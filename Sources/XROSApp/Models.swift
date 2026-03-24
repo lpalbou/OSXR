@@ -36,6 +36,7 @@ struct MonitorSurface: Identifiable, Sendable {
     var name: String
     var pixelSize: CGSize
     var yawDegrees: Float
+    var radialAngleDegrees: Float?
     var pitchDegrees: Float
     var distanceMeters: Float
     var widthMeters: Float
@@ -52,7 +53,11 @@ struct MonitorSurface: Identifiable, Sendable {
     }
 
     var centerPosition: simd_float3 {
-        simd_float3(lateralOffsetMeters, 0, -distanceMeters)
+        if let radialAngleDegrees {
+            let angle = radialAngleDegrees.radians
+            return simd_float3(sinf(angle) * distanceMeters, 0, -cosf(angle) * distanceMeters)
+        }
+        return simd_float3(lateralOffsetMeters, 0, -distanceMeters)
     }
 
     var modelMatrix: simd_float4x4 {
@@ -189,13 +194,15 @@ final class SceneState {
     var layoutMode: WorkspaceLayoutMode = .threeScreens
     var screenSizePreset: WorkspaceScreenSizePreset = .size55
     var screenDistancePreset: WorkspaceScreenDistancePreset = .distance200
-    private let minimalVisibleGapMeters: Float = 0.008
+    private let minimalVisibleGapMeters: Float = 0.004
 
     func resetLayout() {
         let widthMeters = screenSizePreset.widthMeters
         let distanceMeters = screenDistancePreset.meters
-        let interScreenGapMeters = min(max(widthMeters * 0.0025, minimalVisibleGapMeters), 0.016)
+        let interScreenGapMeters = min(max(widthMeters * 0.0015, minimalVisibleGapMeters), 0.01)
         let step = widthMeters + interScreenGapMeters
+        let halfSpan = step * 0.5
+        let minimumThreeScreenStepDegrees = (2 * asinf(min(0.98, halfSpan / max(distanceMeters, 0.01)))).degrees
 
         for index in monitors.indices {
             monitors[index].pitchDegrees = 0
@@ -207,13 +214,15 @@ final class SceneState {
                 let yaw: Float = index == 0 ? -12 : 12
                 let lateralOffset: Float = index == 0 ? -(step * 0.5) : (step * 0.5)
                 monitors[index].yawDegrees = yaw
+                monitors[index].radialAngleDegrees = nil
                 monitors[index].lateralOffsetMeters = lateralOffset
             case .threeScreens:
-                let yaws: [Float] = [-14, 0, 14]
-                let offsets: [Float] = [-step, 0, step]
+                let sideAngle = max(28, minimumThreeScreenStepDegrees)
+                let yaws: [Float] = [-sideAngle, 0, sideAngle]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
-                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
+                monitors[index].radialAngleDegrees = yaws[resolvedIndex]
+                monitors[index].lateralOffsetMeters = 0
             }
         }
     }
@@ -238,6 +247,7 @@ final class SceneState {
 
 extension Float {
     var radians: Float { self * .pi / 180 }
+    var degrees: Float { self * 180 / .pi }
 }
 
 extension simd_float4x4 {
