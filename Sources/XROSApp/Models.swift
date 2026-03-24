@@ -271,14 +271,17 @@ final class SceneState {
                 monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
             case .threeScreens:
                 let angleRadians = adjacentAngleDegrees.radians
-                let projectedSpanOffset = (distanceMeters + sinf(angleRadians) * widthMeters * 0.5) * ((widthMeters * 0.5 + interScreenGapMeters) / max(distanceMeters, 0.001))
-                let sideOffset = cosf(angleRadians) * widthMeters * 0.5 + projectedSpanOffset
+                let sideOffset = widthMeters * 0.5 + interScreenGapMeters + cosf(angleRadians) * widthMeters * 0.5
+                let sideDistance = distanceMeters - sinf(angleRadians) * widthMeters * 0.5
                 let yaws: [Float] = [-adjacentAngleDegrees, 0, adjacentAngleDegrees]
                 let offsets: [Float] = [-sideOffset, 0, sideOffset]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
                 monitors[index].radialAngleDegrees = nil
                 monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
+                if resolvedIndex != 1 {
+                    monitors[index].distanceMeters = max(0.4, sideDistance)
+                }
             }
         }
     }
