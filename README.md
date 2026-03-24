@@ -1,6 +1,12 @@
 # OSXR
 
+> **Experimental** — tested exclusively on the XREAL One Pro under **macOS Tahoe 26.3**. Stability, movement tracking accuracy, and edge-case handling are still being actively improved. Use at your own risk.
+
 `OSXR` is a native macOS XR workspace for XREAL One Pro glasses.
+
+## Motivation
+
+XR glasses like the XREAL One Pro expose a high-quality spatial display, but give little control over how that virtual space is organised. `OSXR` was built to reclaim that control: instead of a single floating window dictated by the glasses' firmware, it lets you define your own virtual desktop layout — currently **2 screens side by side** or a **3-screen arc** — positioned, curved, and sized exactly as you want. The goal is to make the virtual space genuinely useful as a daily macOS workspace.
 
 It creates real macOS virtual displays, captures their live desktop content with ScreenCaptureKit, and renders those desktops as spatial monitors on the XREAL display. The app runs as a menu-bar accessory instead of a normal Dock app.
 
@@ -35,7 +41,7 @@ Important caveat:
 
 ## Requirements
 
-- macOS 13 or newer
+- macOS 13 or newer (tested on macOS Tahoe 26.3)
 - Xcode / Command Line Tools with Swift 6 toolchain support
 - XREAL One Pro connected to the Mac
 - Screen Recording permission
@@ -144,36 +150,47 @@ The `XR` menu-bar item exposes the current workspace controls:
 
 ## Architecture
 
-- [`Package.swift`](/Users/albou/projects/xr-os/Package.swift)
+- [`Package.swift`](Package.swift)
   - SwiftPM package definition
-- [`Sources/XRVirtualDisplayBridge`](/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge)
+- [`Sources/XRVirtualDisplayBridge`](Sources/XRVirtualDisplayBridge)
   - Objective-C bridge over the private `CGVirtualDisplay` API
-- [`Sources/XROSApp/AppController.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift)
+- [`Sources/XROSApp/AppController.swift`](Sources/XROSApp/AppController.swift)
   - app lifecycle, permissions, menu bar, workspace boot, layout application
-- [`Sources/XROSApp/Models.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift)
+- [`Sources/XROSApp/Models.swift`](Sources/XROSApp/Models.swift)
   - monitor geometry, layout math, presets
-- [`Sources/XROSApp/ScreenCaptureCoordinator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift)
+- [`Sources/XROSApp/ScreenCaptureCoordinator.swift`](Sources/XROSApp/ScreenCaptureCoordinator.swift)
   - ScreenCaptureKit display capture
-- [`Sources/XROSApp/WorkspaceRenderer.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift)
+- [`Sources/XROSApp/WorkspaceRenderer.swift`](Sources/XROSApp/WorkspaceRenderer.swift)
   - Metal compositor for the XR monitor surfaces
-- [`Sources/XROSApp/XREALIMUClient.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift)
+- [`Sources/XROSApp/XREALIMUClient.swift`](Sources/XROSApp/XREALIMUClient.swift)
   - direct IMU client for XREAL One Pro
-- [`Sources/XROSApp/HeadPoseEstimator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift)
+- [`Sources/XROSApp/HeadPoseEstimator.swift`](Sources/XROSApp/HeadPoseEstimator.swift)
   - calibration and pose estimation
-- [`Sources/XROSApp/WindowPlacementCoordinator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift)
+- [`Sources/XROSApp/WindowPlacementCoordinator.swift`](Sources/XROSApp/WindowPlacementCoordinator.swift)
   - window placement and rescue onto visible XR monitors
+
+## Calibration
+
+When `OSXR` launches it runs a brief **drift calibration** for the XREAL IMU. During those first seconds:
+
+- **Keep your head completely still** — any movement will be baked into the calibration baseline and cause the virtual workspace to drift.
+- The calibration completes automatically; the workspace then appears in front of you.
+
+You can redo calibration at any time by clicking **Calibrate** in the `XR` systray menu (or pressing `Shift + Option + Command + R`). The same menu is where you adjust all workspace options — screen size, distance, angle between panels, curvature, and layout — so you never need to relaunch the app to tune the experience.
 
 ## Known Limitations
 
-- The package relies on a private macOS virtual-display API.
+- The package relies on a private macOS virtual-display API (`CGVirtualDisplay`).
 - Mission Control / Spaces behavior is not fully equivalent to a true XR-native display driver.
 - Some apps may still use unusual window behaviors that require special-case rescue logic.
 - IMU tracking depends on the XREAL One Pro exposing its expected network link to the Mac.
+- **Movement tracking is still being optimised** — rapid head movements may produce visible drift until a recalibration is performed.
+- Tested only on the XREAL One Pro under macOS Tahoe 26.3; other XREAL models and macOS versions are untested and may not work.
 
 ## Quick Start
 
 ```bash
-cd /Users/albou/projects/xr-os
+cd xr-os
 swift run
 ```
 
@@ -184,3 +201,14 @@ If it is your first launch:
 3. relaunch if macOS requires it
 
 After that, use the `XR` menu-bar item to tune the workspace.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).  
+Copyright © 2026 Laurent-Philippe Albou.
+
+## Acknowledgments
+
+`OSXR` relies entirely on Apple system frameworks (Metal, ScreenCaptureKit, CoreGraphics, AppKit, Network, and others). See [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) for the full list.
