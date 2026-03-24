@@ -67,7 +67,7 @@ static NSMutableDictionary<NSNumber *, CGVirtualDisplay *> *XRVirtualDisplayRegi
 }
 
 static NSError *XRVirtualDisplayError(NSString *description) {
-    return [NSError errorWithDomain:@"xr-os.virtual-display"
+    return [NSError errorWithDomain:@"osxr.virtual-display"
                                code:1
                            userInfo:@{
                                NSLocalizedDescriptionKey: description,

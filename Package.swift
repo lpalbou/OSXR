@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "xr-os",
+    name: "OSXR",
     platforms: [
         .macOS(.v13),
     ],
     products: [
         .executable(
-            name: "xr-os",
+            name: "osxr",
             targets: ["XROSApp"]
         ),
     ],

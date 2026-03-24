@@ -1,74 +1,186 @@
-# xr-os
+# OSXR
 
-`xr-os` is a native macOS XR workspace for XREAL One Pro glasses.
+`OSXR` is a native macOS XR workspace for XREAL One Pro glasses.
 
-It creates real macOS virtual displays, captures their live desktop content with ScreenCaptureKit, and renders them as movable monitors in a head-tracked workspace on the glasses display.
+It creates real macOS virtual displays, captures their live desktop content with ScreenCaptureKit, and renders those desktops as spatial monitors on the XREAL display. The app runs as a menu-bar accessory instead of a normal Dock app.
 
-The runtime is an accessory-style macOS agent with a menu bar control surface, so it behaves like a workspace daemon instead of a normal docked app window.
+## What This Package Enables
 
-## What It Does
+- True macOS virtual displays on top of the private `CGVirtualDisplay` API
+- A head-tracked XR workspace rendered with Metal on the XREAL display
+- `2-screens` and `3-screens` workspace layouts
+- Per-layout tuning for:
+  - screen size
+  - screen distance
+  - angle between screens
+  - panel curvature
+- Startup drift calibration for the XREAL IMU
+- Manual recenter and recalibration shortcuts
+- Automatic relocation of ordinary app windows back onto the visible XR monitors when they open elsewhere
 
-- Creates three true macOS virtual monitors.
-- Renders them in a spatial workspace on the XR display with Metal.
-- Uses the XREAL One Pro IMU link directly at `169.254.2.1:52998`.
-- Auto-calibrates for 5 seconds at startup to reduce drift.
-- Supports manual recalibration and workspace recentering shortcuts.
-- Uses gaze-driven monitor selection to move pointer and app focus toward the display you are looking at.
-- Exposes monitor movement controls from a menu bar item so the layout can be adjusted around the user.
+## How It Works
+
+At a high level, `OSXR` does four things:
+
+1. Creates macOS virtual displays.
+2. Captures those displays with ScreenCaptureKit.
+3. Reads head-tracking data from the XREAL One Pro IMU link.
+4. Re-renders the captured desktops as curved or flat panels in a 3D workspace on the glasses.
+
+Important caveat:
+
+- This is not a true macOS display driver or compositor extension.
+- It is a native macOS app that creates real virtual monitors and then re-renders them in XR.
+- Because of that, some macOS behaviors such as Mission Control / Spaces gestures are still limited by the underlying windowing model.
+
+## Requirements
+
+- macOS 13 or newer
+- Xcode / Command Line Tools with Swift 6 toolchain support
+- XREAL One Pro connected to the Mac
+- Screen Recording permission
+- Accessibility permission
+
+## Installation
+
+There is no separate installer right now. Build and run the package directly:
+
+```bash
+git clone <this-repo>
+cd xr-os
+swift build
+```
+
+If your local Xcode license has not been accepted yet, macOS may block the build until you run:
+
+```bash
+sudo xcodebuild -license
+```
+
+## Launching
+
+Run the app from the project root:
+
+```bash
+swift run
+```
+
+When it launches successfully:
+
+- it creates a menu-bar item named `XR`
+- it opens the XR workspace on the XREAL display
+- it creates the backing virtual displays used by the workspace
+
+The app uses the accessory activation policy, so it behaves like a background workspace utility rather than a regular foreground app.
+
+## First-Launch Permissions
+
+The first launch needs macOS permissions before the XR workspace can fully work.
+
+### Screen Recording
+
+Why it is needed:
+
+- `OSXR` uses ScreenCaptureKit to capture the content of the virtual displays it creates.
+- Without Screen Recording, the XR monitors exist, but they cannot show the real desktop content.
+
+What you should expect:
+
+- macOS will ask for Screen Recording permission.
+- If you deny it, the app cannot show the real content of the virtual monitors until permission is granted.
+
+### Accessibility
+
+Why it is needed:
+
+- `OSXR` uses Accessibility APIs to move and rescue ordinary app windows back onto the visible XR monitors.
+- Without Accessibility, apps and windows may open somewhere outside the visible XR workspace and stay there.
+
+What you should expect:
+
+- macOS will ask for Accessibility permission.
+- If you deny it, the XR displays can still render, but automatic window placement and rescue will be limited.
+
+### If You Previously Denied Permission
+
+If macOS no longer shows the prompt, re-enable access manually in:
+
+- `System Settings > Privacy & Security > Screen Recording`
+- `System Settings > Privacy & Security > Accessibility`
+
+Then relaunch `OSXR`.
+
+## Controls
+
+### Menu Bar
+
+The `XR` menu-bar item exposes the current workspace controls:
+
+- `Layout`
+  - `2 screens`
+  - `3 screens`
+- `Screen Size`
+- `Screen Distance`
+- `Angle`
+- `Curve`
+- `Center`
+- `Calibrate`
+- `Quit`
+
+### Keyboard Shortcuts
+
+- `Shift + Option + Command + Space`
+  - recenter the workspace
+- `Shift + Option + Command + R`
+  - recalibrate drift for 5 seconds
+- `Shift + Option + Command + Q`
+  - quit `OSXR`
+
+## Recommended Usage Notes
+
+- Use the XREAL mode that keeps the display in front of you rather than anchoring the glasses' own UI in world space, since `OSXR` already provides its own spatial layout.
+- If windows appear outside the visible XR monitors, give the app a moment: the window rescue pass runs continuously and should pull ordinary windows back into the visible XR workspace.
+- If head tracking looks wrong or drifts, use `Calibrate` or the recalibration shortcut.
 
 ## Architecture
 
-- `XRVirtualDisplayBridge`
-  - Minimal Objective-C bridge over the undocumented `CGVirtualDisplay` macOS API.
-  - Isolated to one target so the private API footprint stays small and replaceable.
-- `XREALIMUClient`
-  - Direct TCP reader for XREAL One Pro IMU frames.
-  - No external driver or runtime dependency.
-- `HeadPoseEstimator`
-  - Bias calibration plus complementary-filter pose estimation.
-- `ScreenCaptureCoordinator`
-  - ScreenCaptureKit streams for each virtual display.
-- `WorkspaceRenderer`
-  - Metal-based compositor that places the captured displays in a 3D workspace.
-- `FocusRouter`
-  - Best-effort focus routing through cursor warping and Accessibility APIs.
+- [`Package.swift`](/Users/albou/projects/xr-os/Package.swift)
+  - SwiftPM package definition
+- [`Sources/XRVirtualDisplayBridge`](/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge)
+  - Objective-C bridge over the private `CGVirtualDisplay` API
+- [`Sources/XROSApp/AppController.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift)
+  - app lifecycle, permissions, menu bar, workspace boot, layout application
+- [`Sources/XROSApp/Models.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/Models.swift)
+  - monitor geometry, layout math, presets
+- [`Sources/XROSApp/ScreenCaptureCoordinator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/ScreenCaptureCoordinator.swift)
+  - ScreenCaptureKit display capture
+- [`Sources/XROSApp/WorkspaceRenderer.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift)
+  - Metal compositor for the XR monitor surfaces
+- [`Sources/XROSApp/XREALIMUClient.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift)
+  - direct IMU client for XREAL One Pro
+- [`Sources/XROSApp/HeadPoseEstimator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift)
+  - calibration and pose estimation
+- [`Sources/XROSApp/WindowPlacementCoordinator.swift`](/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift)
+  - window placement and rescue onto visible XR monitors
 
-## Shortcuts
+## Known Limitations
 
-- `Shift` + `Option` + `Command` + `R`
-  - Recalibrate for 5 seconds.
-- `Shift` + `Option` + `Command` + `Space`
-  - Recenter the whole workspace in front of the current pose.
-- `Shift` + `Option` + `Command` + `Q`
-  - Quit `xr-os` immediately.
-- Status item menu
-  - Move the active virtual monitor left, right, up, down, nearer, or farther.
-  - Retry ScreenCaptureKit after granting Screen Recording permission.
-  - Open the relevant macOS privacy panes instead of triggering repeated prompts automatically.
-  - Request missing permissions again on demand.
+- The package relies on a private macOS virtual-display API.
+- Mission Control / Spaces behavior is not fully equivalent to a true XR-native display driver.
+- Some apps may still use unusual window behaviors that require special-case rescue logic.
+- IMU tracking depends on the XREAL One Pro exposing its expected network link to the Mac.
 
-## Permissions
+## Quick Start
 
-The first run needs:
+```bash
+cd /Users/albou/projects/xr-os
+swift run
+```
 
-- Screen Recording
-  - Required for ScreenCaptureKit to ingest the virtual monitor content.
-- Accessibility
-  - Required for gaze-assisted focus routing.
+If it is your first launch:
 
-The app now prompts for missing Screen Recording and Accessibility access once at startup, then falls back to explicit retry/settings actions instead of looping repeated prompts.
+1. grant Screen Recording
+2. grant Accessibility
+3. relaunch if macOS requires it
 
-## Running
-
-1. Accept the local Apple/Xcode license if it has not been accepted yet:
-   - `sudo xcodebuild -license`
-2. Launch the workspace:
-   - `swift run`
-
-## Notes
-
-- This implementation uses macOS private virtual-display APIs because public APIs do not expose creation of true new desktop monitors.
-- If the One Pro IMU link is unavailable, verify the glasses expose the `169.254.2.1` link and that the Ethernet/network path is enabled in the device developer menu.
-- If head tracking is unavailable, the overlay will wait for IMU data instead of pretending calibration completed.
-- The current renderer is monoscopic, with head-tracked spatial placement driven by the glasses pose.
-- Multi-display capture on macOS virtual displays is known to have edge cases after reconnects, so the bridge and capture stack are kept intentionally modular.
+After that, use the `XR` menu-bar item to tune the workspace.

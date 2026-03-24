@@ -403,21 +403,7 @@
       ],
       "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources"
     },
-    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt" : {
-      "alwaysOutOfDate" : true,
-      "inputs" : [
-        {
-          "kind" : "virtual",
-          "name" : "<swift-get-version>"
-        },
-        {
-          "kind" : "file",
-          "name" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
-        }
-      ],
-      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
-    },
-    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist" : {
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist" : {
       "alwaysOutOfDate" : false,
       "inputs" : [
         {
@@ -429,9 +415,9 @@
           "name" : "<com.apple.security.get-task-allow>"
         }
       ],
-      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist"
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist"
     },
-    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList" : {
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList" : {
       "alwaysOutOfDate" : false,
       "inputs" : [
         {
@@ -491,7 +477,21 @@
           "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"
         }
       ],
-      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList"
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList"
+    },
+    "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt" : {
+      "alwaysOutOfDate" : true,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<swift-get-version>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"
+        }
+      ],
+      "outputFilePath" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
     }
   }
 }

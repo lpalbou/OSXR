@@ -11,6 +11,8 @@ final class WindowPlacementCoordinator {
 
     private let excludedOwners: Set<String> = [
         "xr-os",
+        "osxr",
+        "OSXR",
         "Window Server",
         "Dock",
         "SystemUIServer",

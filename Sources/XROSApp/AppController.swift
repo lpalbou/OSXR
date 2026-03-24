@@ -217,12 +217,12 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func buildStatusMenu() {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "rectangle.3.group.fill", accessibilityDescription: "xr-os")
+            let image = NSImage(systemSymbolName: "rectangle.3.group.fill", accessibilityDescription: "OSXR")
             image?.isTemplate = true
             button.image = image
             button.imagePosition = .imageLeading
             button.title = "XR"
-            button.toolTip = "xr-os"
+            button.toolTip = "OSXR"
         }
 
         let menu = NSMenu()
@@ -484,14 +484,14 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     private func presentPermissionAlert() {
-        permissionStatusMessage = "xr-os needs Screen Recording and Accessibility before starting the XR workspace."
+        permissionStatusMessage = "OSXR needs Screen Recording and Accessibility before starting the XR workspace."
 
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Allow Permissions To Start xr-os"
-        alert.informativeText = "xr-os needs Screen Recording and Accessibility before it can start the XR workspace. Approve the macOS permission prompts first. The workspace will not open until access is granted."
+        alert.messageText = "Allow Permissions To Start OSXR"
+        alert.informativeText = "OSXR needs Screen Recording and Accessibility before it can start the XR workspace. Approve the macOS permission prompts first. The workspace will not open until access is granted."
         alert.addButton(withTitle: "Grant Permissions")
         alert.addButton(withTitle: "Not Now")
         alert.addButton(withTitle: "Quit")
@@ -502,11 +502,11 @@ final class AppController: NSObject, NSApplicationDelegate {
             _ = requestAccessibilityPermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
             permissionStatusMessage = hasAllRequiredPermissions
                 ? "Permissions granted. Starting XR workspace..."
-                : "Finish granting Screen Recording and Accessibility, then xr-os will start automatically."
+                : "Finish granting Screen Recording and Accessibility, then OSXR will start automatically."
         case .alertThirdButtonReturn:
             quitAction()
         default:
-            permissionStatusMessage = "Open xr-os from the menu bar when you're ready to grant permissions."
+            permissionStatusMessage = "Open OSXR from the menu bar when you're ready to grant permissions."
         }
     }
 

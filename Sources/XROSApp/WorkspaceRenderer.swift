@@ -40,7 +40,7 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         self.headPoseEstimator = headPoseEstimator
 
         guard let commandQueue = device.makeCommandQueue() else {
-            throw NSError(domain: "xr-os.renderer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal command queue."])
+            throw NSError(domain: "osxr.renderer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal command queue."])
         }
 
         let shaderLibrary = try device.makeLibrary(source: Self.shaderSource, options: nil)
@@ -55,7 +55,7 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         depthDescriptor.depthCompareFunction = .lessEqual
         depthDescriptor.isDepthWriteEnabled = true
         guard let depthStencilState = device.makeDepthStencilState(descriptor: depthDescriptor) else {
-            throw NSError(domain: "xr-os.renderer", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal depth state."])
+            throw NSError(domain: "osxr.renderer", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal depth state."])
         }
         self.depthStencilState = depthStencilState
         self.commandQueue = commandQueue
@@ -67,7 +67,7 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
             length: MemoryLayout<TexturedVertex>.stride * panelVertices.count,
             options: []
         ) else {
-            throw NSError(domain: "xr-os.renderer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal vertex buffer."])
+            throw NSError(domain: "osxr.renderer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unable to create Metal vertex buffer."])
         }
         self.vertexBuffer = vertexBuffer
         self.vertexCount = panelVertices.count
@@ -223,7 +223,7 @@ final class WorkspaceWindowController {
 
     init(screen: NSScreen, sceneState: SceneState, headPoseEstimator: HeadPoseEstimator) throws {
         guard let device = MTLCreateSystemDefaultDevice() else {
-            throw NSError(domain: "xr-os.window", code: 1, userInfo: [NSLocalizedDescriptionKey: "Metal is unavailable on this Mac."])
+            throw NSError(domain: "osxr.window", code: 1, userInfo: [NSLocalizedDescriptionKey: "Metal is unavailable on this Mac."])
         }
 
         renderer = try WorkspaceRenderer(device: device, sceneState: sceneState, headPoseEstimator: headPoseEstimator)

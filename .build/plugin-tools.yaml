@@ -6,9 +6,9 @@ targets:
   "PackageStructure": ["<PackageStructure>"]
   "XROSApp-arm64-apple-macosx26.0-debug.module": ["<XROSApp-arm64-apple-macosx26.0-debug.module>"]
   "XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module": ["<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>"]
-  "main": ["<XROSApp-arm64-apple-macosx26.0-debug.module>","<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>","<xr-os-arm64-apple-macosx26.0-debug.exe>"]
-  "test": ["<XROSApp-arm64-apple-macosx26.0-debug.module>","<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>","<xr-os-arm64-apple-macosx26.0-debug.exe>"]
-  "xr-os-arm64-apple-macosx26.0-debug.exe": ["<xr-os-arm64-apple-macosx26.0-debug.exe>"]
+  "main": ["<XROSApp-arm64-apple-macosx26.0-debug.module>","<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>","<osxr-arm64-apple-macosx26.0-debug.exe>"]
+  "osxr-arm64-apple-macosx26.0-debug.exe": ["<osxr-arm64-apple-macosx26.0-debug.exe>"]
+  "test": ["<XROSApp-arm64-apple-macosx26.0-debug.module>","<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>","<osxr-arm64-apple-macosx26.0-debug.exe>"]
 default: "main"
 nodes:
   "/Users/albou/projects/xr-os/Sources/XROSApp/":
@@ -17,7 +17,7 @@ nodes:
   "/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/":
     is-directory-structure: true
     content-exclusion-patterns: [".git",".build"]
-  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os":
+  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr":
     is-mutated: true
 commands:
   "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources":
@@ -34,24 +34,24 @@ commands:
     args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang","-fobjc-arc","-target","arm64-apple-macosx13.0","-O0","-DSWIFT_PACKAGE=1","-DDEBUG=1","-fblocks","-index-store-path","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/index/store","-fmodules","-fmodule-name=XRVirtualDisplayBridge","-fmodules-cache-path=/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/ModuleCache","-I","/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/include","-isysroot","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-fPIC","-g","-MD","-MT","dependencies","-MF","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.d","-c","/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/XRVirtualDisplayBridge.m","-o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"]
     deps: "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.d"
 
+  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist":
+    tool: write-auxiliary-file
+    inputs: ["<entitlement-plist>","<com.apple.security.get-task-allow>"]
+    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist"]
+    description: "Write auxiliary file /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist"
+
+  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList":
+    tool: write-auxiliary-file
+    inputs: ["<link-file-list>","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"]
+    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList"]
+    description: "Write auxiliary file /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList"
+
   "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt":
     tool: write-auxiliary-file
     inputs: ["<swift-get-version>","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"]
     outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"]
     always-out-of-date: "true"
     description: "Write auxiliary file /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/swift-version--58304C5D6DBC2206.txt"
-
-  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist":
-    tool: write-auxiliary-file
-    inputs: ["<entitlement-plist>","<com.apple.security.get-task-allow>"]
-    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist"]
-    description: "Write auxiliary file /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist"
-
-  "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList":
-    tool: write-auxiliary-file
-    inputs: ["<link-file-list>","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"]
-    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList"]
-    description: "Write auxiliary file /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList"
 
   "<XROSApp-arm64-apple-macosx26.0-debug.module>":
     tool: phony
@@ -63,10 +63,10 @@ commands:
     inputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o"]
     outputs: ["<XRVirtualDisplayBridge-arm64-apple-macosx26.0-debug.module>"]
 
-  "<xr-os-arm64-apple-macosx26.0-debug.exe>":
+  "<osxr-arm64-apple-macosx26.0-debug.exe>":
     tool: phony
-    inputs: ["<xr-os-arm64-apple-macosx26.0-debug.exe-CodeSigning>"]
-    outputs: ["<xr-os-arm64-apple-macosx26.0-debug.exe>"]
+    inputs: ["<osxr-arm64-apple-macosx26.0-debug.exe-CodeSigning>"]
+    outputs: ["<osxr-arm64-apple-macosx26.0-debug.exe>"]
 
   "C.XROSApp-arm64-apple-macosx26.0-debug.module":
     tool: shell
@@ -75,19 +75,19 @@ commands:
     description: "Compiling Swift Module 'XROSApp' (12 sources)"
     args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-module-name","XROSApp","-emit-dependencies","-emit-module","-emit-module-path","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules/XROSApp.swiftmodule","-output-file-map","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/output-file-map.json","-incremental","-c","@/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/sources","-I","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules","-target","arm64-apple-macosx13.0","-incremental","-enable-batch-mode","-serialize-diagnostics","-index-store-path","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/index/store","-Onone","-enable-testing","-j18","-DSWIFT_PACKAGE","-DDEBUG","-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE","-Xcc","-fmodule-map-file=/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/module.modulemap","-Xcc","-I","-Xcc","/Users/albou/projects/xr-os/Sources/XRVirtualDisplayBridge/include","-module-cache-path","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/ModuleCache","-parseable-output","-Xfrontend","-entry-point-function-name","-Xfrontend","XROSApp_main","-color-diagnostics","-swift-version","6","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g","-Xcc","-isysroot","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-Xcc","-F","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-Xcc","-F","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-Xcc","-fPIC","-Xcc","-g","-package-name","xr_os"]
 
-  "C.xr-os-arm64-apple-macosx26.0-debug.exe":
+  "C.osxr-arm64-apple-macosx26.0-debug.exe":
     tool: shell
-    inputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList"]
-    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os"]
-    description: "Linking ./.build/arm64-apple-macosx/debug/xr-os"
-    args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-L","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug","-o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os","-module-name","xr_os","-Xlinker","-no_warn_duplicate_libraries","-emit-executable","-Xlinker","-alias","-Xlinker","_XROSApp_main","-Xlinker","_main","-Xlinker","-rpath","-Xlinker","@loader_path","@/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os.product/Objects.LinkFileList","-Xlinker","-rpath","-Xlinker","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx","-target","arm64-apple-macosx13.0","-framework","AppKit","-framework","ApplicationServices","-framework","Carbon","-framework","CoreGraphics","-framework","CoreMedia","-framework","Metal","-framework","MetalKit","-framework","Network","-framework","QuartzCore","-framework","ScreenCaptureKit","-framework","Foundation","-Xlinker","-add_ast_path","-Xlinker","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules/XROSApp.swiftmodule","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g"]
+    inputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/Models.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/ScreenCaptureCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList"]
+    outputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr"]
+    description: "Linking ./.build/arm64-apple-macosx/debug/osxr"
+    args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-L","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug","-o","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr","-module-name","osxr","-Xlinker","-no_warn_duplicate_libraries","-emit-executable","-Xlinker","-alias","-Xlinker","_XROSApp_main","-Xlinker","_main","-Xlinker","-rpath","-Xlinker","@loader_path","@/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr.product/Objects.LinkFileList","-Xlinker","-rpath","-Xlinker","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx","-target","arm64-apple-macosx13.0","-framework","AppKit","-framework","ApplicationServices","-framework","Carbon","-framework","CoreGraphics","-framework","CoreMedia","-framework","Metal","-framework","MetalKit","-framework","Network","-framework","QuartzCore","-framework","ScreenCaptureKit","-framework","Foundation","-Xlinker","-add_ast_path","-Xlinker","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/Modules/XROSApp.swiftmodule","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g"]
 
-  "C.xr-os-arm64-apple-macosx26.0-debug.exe-entitlements":
+  "C.osxr-arm64-apple-macosx26.0-debug.exe-entitlements":
     tool: shell
-    inputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist"]
-    outputs: ["<xr-os-arm64-apple-macosx26.0-debug.exe-CodeSigning>"]
-    description: "Applying debug entitlements to ./.build/arm64-apple-macosx/debug/xr-os"
-    args: ["codesign","--force","--sign","-","--entitlements","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os-entitlement.plist","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/xr-os"]
+    inputs: ["/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist"]
+    outputs: ["<osxr-arm64-apple-macosx26.0-debug.exe-CodeSigning>"]
+    description: "Applying debug entitlements to ./.build/arm64-apple-macosx/debug/osxr"
+    args: ["codesign","--force","--sign","-","--entitlements","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr-entitlement.plist","/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/osxr"]
 
   "PackageStructure":
     tool: package-structure-tool
