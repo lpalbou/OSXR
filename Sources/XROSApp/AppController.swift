@@ -295,6 +295,26 @@ final class AppController: NSObject, NSApplicationDelegate {
         curveMenuItem.submenu = curveSubmenu
         menu.addItem(curveMenuItem)
 
+        let axisMenuItem = NSMenuItem(title: "Axis", action: nil, keyEquivalent: "")
+        let axisSubmenu = NSMenu(title: "Axis")
+        let yawItem = NSMenuItem(title: "Lock Yaw", action: #selector(toggleYawLockAction(_:)), keyEquivalent: "")
+        yawItem.target = self
+        yawItem.state = headPoseEstimator.isYawLocked ? .on : .off
+        axisSubmenu.addItem(yawItem)
+
+        let pitchItem = NSMenuItem(title: "Lock Pitch", action: #selector(togglePitchLockAction(_:)), keyEquivalent: "")
+        pitchItem.target = self
+        pitchItem.state = headPoseEstimator.isPitchLocked ? .on : .off
+        axisSubmenu.addItem(pitchItem)
+
+        let rollItem = NSMenuItem(title: "Lock Roll", action: #selector(toggleRollLockAction(_:)), keyEquivalent: "")
+        rollItem.target = self
+        rollItem.state = headPoseEstimator.isRollLocked ? .on : .off
+        axisSubmenu.addItem(rollItem)
+
+        axisMenuItem.submenu = axisSubmenu
+        menu.addItem(axisMenuItem)
+
         menu.addItem(NSMenuItem(title: "Center", action: #selector(recenterAction), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Calibrate", action: #selector(recalibrateAction), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quitAction), keyEquivalent: ""))
@@ -405,6 +425,24 @@ final class AppController: NSObject, NSApplicationDelegate {
         sceneState.curvePreset = preset
         persistPreferences()
         applyCurrentLayout()
+        populateStatusMenu(statusMenu ?? NSMenu())
+    }
+
+    @objc
+    private func toggleYawLockAction(_ sender: NSMenuItem) {
+        headPoseEstimator.setYawLocked(!headPoseEstimator.isYawLocked)
+        populateStatusMenu(statusMenu ?? NSMenu())
+    }
+
+    @objc
+    private func togglePitchLockAction(_ sender: NSMenuItem) {
+        headPoseEstimator.setPitchLocked(!headPoseEstimator.isPitchLocked)
+        populateStatusMenu(statusMenu ?? NSMenu())
+    }
+
+    @objc
+    private func toggleRollLockAction(_ sender: NSMenuItem) {
+        headPoseEstimator.setRollLocked(!headPoseEstimator.isRollLocked)
         populateStatusMenu(statusMenu ?? NSMenu())
     }
 

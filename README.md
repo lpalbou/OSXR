@@ -4,6 +4,16 @@
 
 `OSXR` is a native macOS XR workspace for XREAL One Pro glasses.
 
+## Documentation
+
+The full documentation set now lives in [`docs/README.md`](docs/README.md).
+
+- [`docs/getting-started.md`](docs/getting-started.md)
+- [`docs/architecture.md`](docs/architecture.md)
+- [`docs/api.md`](docs/api.md)
+- [`docs/faq.md`](docs/faq.md)
+- [`docs/theory.md`](docs/theory.md)
+
 ## Motivation
 
 XR glasses like the XREAL One Pro expose a high-quality spatial display, but give little control over how that virtual space is organised. `OSXR` was built to reclaim that control: instead of a single floating window dictated by the glasses' firmware, it lets you define your own virtual desktop layout — currently **2 screens side by side** or a **3-screen arc** — positioned, curved, and sized exactly as you want. The goal is to make the virtual space genuinely useful as a daily macOS workspace.
@@ -83,6 +93,8 @@ The app uses the accessory activation policy, so it behaves like a background wo
 
 The first launch needs macOS permissions before the XR workspace can fully work.
 
+For the full walkthrough, see [`docs/getting-started.md`](docs/getting-started.md).
+
 ### Screen Recording
 
 Why it is needed:
@@ -144,11 +156,13 @@ The `XR` menu-bar item exposes the current workspace controls:
 
 ## Recommended Usage Notes
 
-- Use the XREAL mode that keeps the display in front of you rather than anchoring the glasses' own UI in world space, since `OSXR` already provides its own spatial layout.
+- Recommended XREAL glasses setting: `Follow` mode with `Stabilizer` turned off. `OSXR` already does its own spatial layout and motion handling, so stacking the glasses' stabilizer on top usually feels worse.
 - If windows appear outside the visible XR monitors, give the app a moment: the window rescue pass runs continuously and should pull ordinary windows back into the visible XR workspace.
 - If head tracking looks wrong or drifts, use `Calibrate` or the recalibration shortcut.
 
 ## Architecture
+
+For the full design notes, see [`docs/architecture.md`](docs/architecture.md) and [`docs/theory.md`](docs/theory.md).
 
 - [`Package.swift`](Package.swift)
   - SwiftPM package definition

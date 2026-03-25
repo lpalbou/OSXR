@@ -7,10 +7,26 @@ final class HeadPoseEstimator {
     private let pitchLimit = 35.0
     private let yawLimit = 180.0
     private let rollLimit = 10.0
-    private let complementaryAlpha = 0.985
-    private let yawSmoothingTimeConstant: TimeInterval = 0.045
-    private let pitchRollSmoothingTimeConstant: TimeInterval = 0.12
     private let stationaryDeadbandDegrees = 0.1
+    private let derivativeDeadbandDegreesPerSecond = 0.15
+    private let yawMinCutoff = 4.5
+    private let yawBeta = 0.01
+    private let rollMinCutoff = 3.0
+    private let rollBeta = 0.008
+    private let derivativeCutoff = 5.0
+    private let stationaryGyroThresholdDegreesPerSecond = 3.0
+    private let stationaryAccelMagnitudeTolerance = 0.08
+    private let accelerometerRejectionDegrees = 12.0
+    private let suppressedAccelerometerBlend = 0.002
+    private let movingPitchAccelerometerBlend = 0.08
+    private let movingRollAccelerometerBlend = 0.04
+    private let stationaryPitchAccelerometerBlend = 0.22
+    private let stationaryRollAccelerometerBlend = 0.12
+    private let runtimeBiasCutoffHz = 0.02
+    private let runtimeBiasStationaryTimeout: TimeInterval = 5.0
+    private let yawRateDeadbandDegreesPerSecond = 0.0
+    private let pitchRollRateDeadbandDegreesPerSecond = 0.0
+    private let snapToTargetDegrees = 0.35
 
     private var isCalibrating = false
     private var calibrationRequestedAt: Date?
@@ -37,7 +53,15 @@ final class HeadPoseEstimator {
     private var filteredYaw = 0.0
     private var filteredPitch = 0.0
     private var filteredRoll = 0.0
+    private var filteredYawVelocity = 0.0
+    private var filteredPitchVelocity = 0.0
+    private var filteredRollVelocity = 0.0
     private var hasFilteredPose = false
+    private var stationaryDuration: TimeInterval = 0
+    private var isCurrentlyStationary = false
+    private var yawLocked = false
+    private var pitchLocked = false
+    private var rollLocked = false
 
     func startCalibration(duration: TimeInterval = 5) {
         calibrationDuration = duration
@@ -55,6 +79,11 @@ final class HeadPoseEstimator {
         filteredYaw = 0
         filteredPitch = 0
         filteredRoll = 0
+        filteredYawVelocity = 0
+        filteredPitchVelocity = 0
+        filteredRollVelocity = 0
+        stationaryDuration = 0
+        isCurrentlyStationary = false
         hasFilteredPose = false
     }
 
@@ -65,8 +94,45 @@ final class HeadPoseEstimator {
         filteredYaw = 0
         filteredPitch = 0
         filteredRoll = 0
+        filteredYawVelocity = 0
+        filteredPitchVelocity = 0
+        filteredRollVelocity = 0
         hasFilteredPose = true
     }
+
+    func setYawLocked(_ locked: Bool) {
+        guard yawLocked != locked else {
+            return
+        }
+        yawLocked = locked
+        zeroYaw = yaw
+        filteredYaw = 0
+        filteredYawVelocity = 0
+    }
+
+    func setPitchLocked(_ locked: Bool) {
+        guard pitchLocked != locked else {
+            return
+        }
+        pitchLocked = locked
+        zeroPitch = pitch
+        filteredPitch = 0
+        filteredPitchVelocity = 0
+    }
+
+    func setRollLocked(_ locked: Bool) {
+        guard rollLocked != locked else {
+            return
+        }
+        rollLocked = locked
+        zeroRoll = roll
+        filteredRoll = 0
+        filteredRollVelocity = 0
+    }
+
+    var isYawLocked: Bool { yawLocked }
+    var isPitchLocked: Bool { pitchLocked }
+    var isRollLocked: Bool { rollLocked }
 
     func process(sample: IMUSample) {
         if isCalibrating {
@@ -86,9 +152,13 @@ final class HeadPoseEstimator {
         let correctedGY = sample.gy - gyroBiasY
         let correctedGZ = sample.gz - gyroBiasZ
 
-        let pitchGyro = pitch + correctedGX * dt
-        let yawGyro = yaw + correctedGY * dt
-        let rollGyro = roll + correctedGZ * dt
+        let integratedGX = applyRateDeadband(correctedGX, threshold: pitchRollRateDeadbandDegreesPerSecond)
+        let integratedGY = applyRateDeadband(correctedGY, threshold: yawRateDeadbandDegreesPerSecond)
+        let integratedGZ = applyRateDeadband(correctedGZ, threshold: pitchRollRateDeadbandDegreesPerSecond)
+
+        let pitchGyro = pitch + integratedGX * dt
+        let yawGyro = yaw + integratedGY * dt
+        let rollGyro = roll + integratedGZ * dt
 
         let magnitude = max(sqrt(sample.ax * sample.ax + sample.ay * sample.ay + sample.az * sample.az), 0.0001)
         let normalizedAX = sample.ax / magnitude
@@ -97,19 +167,42 @@ final class HeadPoseEstimator {
 
         let pitchAccel = atan2(-normalizedAX, sqrt(normalizedAY * normalizedAY + normalizedAZ * normalizedAZ)) * 180 / .pi
         let rollAccel = atan2(normalizedAY, normalizedAZ) * 180 / .pi
-        let alpha = complementaryAlpha
+        let accelerometerMagnitudeError = abs(magnitude - 1.0)
+        let accelerometerError = max(
+            abs(shortestAngleDelta(from: pitchGyro, to: pitchAccel)),
+            abs(shortestAngleDelta(from: rollGyro, to: rollAccel))
+        )
+        let accelerometerReliable = accelerometerMagnitudeError <= stationaryAccelMagnitudeTolerance
+            && accelerometerError <= accelerometerRejectionDegrees
+        isCurrentlyStationary = abs(correctedGX) <= stationaryGyroThresholdDegreesPerSecond
+            && abs(correctedGY) <= stationaryGyroThresholdDegreesPerSecond
+            && abs(correctedGZ) <= stationaryGyroThresholdDegreesPerSecond
+            && accelerometerMagnitudeError <= stationaryAccelMagnitudeTolerance
+        let pitchAccelerometerBlend = accelerometerReliable
+            ? (isCurrentlyStationary ? stationaryPitchAccelerometerBlend : movingPitchAccelerometerBlend)
+            : suppressedAccelerometerBlend
+        let rollAccelerometerBlend = accelerometerReliable
+            ? (isCurrentlyStationary ? stationaryRollAccelerometerBlend : movingRollAccelerometerBlend)
+            : suppressedAccelerometerBlend
 
-        pitch = wrap(angle: alpha * pitchGyro + (1 - alpha) * pitchAccel)
+        pitch = wrap(angle: pitchGyro + shortestAngleDelta(from: pitchGyro, to: pitchAccel) * pitchAccelerometerBlend)
         yaw = wrap(angle: yawGyro)
-        roll = wrap(angle: alpha * rollGyro + (1 - alpha) * rollAccel)
+        roll = wrap(angle: rollGyro + shortestAngleDelta(from: rollGyro, to: rollAccel) * rollAccelerometerBlend)
+        updateRuntimeGyroBias(
+            correctedGX: correctedGX,
+            correctedGY: correctedGY,
+            correctedGZ: correctedGZ,
+            accelerometerMagnitudeError: accelerometerMagnitudeError,
+            dt: dt
+        )
         updateFilteredPose(dt: dt)
     }
 
     var currentPose: HeadPose {
         HeadPose(
-            yawRadians: -Float(filteredYaw * .pi / 180),
-            pitchRadians: -Float(filteredPitch * .pi / 180),
-            rollRadians: Float(filteredRoll * .pi / 180)
+            yawRadians: yawLocked ? 0 : -Float(filteredYaw * .pi / 180),
+            pitchRadians: pitchLocked ? 0 : -Float(filteredPitch * .pi / 180),
+            rollRadians: rollLocked ? 0 : Float(filteredRoll * .pi / 180)
         )
     }
 
@@ -171,26 +264,58 @@ final class HeadPoseEstimator {
             filteredPitch = targetPitch
             filteredYaw = targetYaw
             filteredRoll = targetRoll
+            filteredPitchVelocity = 0
+            filteredYawVelocity = 0
+            filteredRollVelocity = 0
             hasFilteredPose = true
             return
         }
 
-        let yawAlpha = min(max(dt / (yawSmoothingTimeConstant + dt), 0.01), 1.0)
-        let pitchRollAlpha = min(max(dt / (pitchRollSmoothingTimeConstant + dt), 0.01), 1.0)
-        filteredPitch = smoothedAngle(from: filteredPitch, to: targetPitch, alpha: pitchRollAlpha)
-        filteredYaw = smoothedAngle(from: filteredYaw, to: targetYaw, alpha: yawAlpha)
-        filteredRoll = smoothedAngle(from: filteredRoll, to: targetRoll, alpha: pitchRollAlpha)
+        filteredPitch = targetPitch
+        filteredPitchVelocity = 0
+        filteredYaw = adaptiveSmoothedAngle(
+            from: filteredYaw,
+            to: targetYaw,
+            dt: dt,
+            minCutoff: yawMinCutoff,
+            beta: yawBeta,
+            filteredDerivative: &filteredYawVelocity
+        )
+        filteredRoll = adaptiveSmoothedAngle(
+            from: filteredRoll,
+            to: targetRoll,
+            dt: dt,
+            minCutoff: rollMinCutoff,
+            beta: rollBeta,
+            filteredDerivative: &filteredRollVelocity
+        )
     }
 
     private func shortestAngleDelta(from current: Double, to target: Double) -> Double {
         wrap(angle: target - current)
     }
 
-    private func smoothedAngle(from current: Double, to target: Double, alpha: Double) -> Double {
+    private func adaptiveSmoothedAngle(
+        from current: Double,
+        to target: Double,
+        dt: TimeInterval,
+        minCutoff: Double,
+        beta: Double,
+        filteredDerivative: inout Double
+    ) -> Double {
         let delta = shortestAngleDelta(from: current, to: target)
-        if abs(delta) < stationaryDeadbandDegrees {
+        let safeDT = max(dt, 0.0005)
+        let rawDerivative = delta / safeDT
+        filteredDerivative += smoothingAlpha(cutoff: derivativeCutoff, dt: safeDT) * (rawDerivative - filteredDerivative)
+        if isCurrentlyStationary, abs(delta) <= snapToTargetDegrees {
+            filteredDerivative = 0
+            return target
+        }
+        if abs(delta) < stationaryDeadbandDegrees, abs(filteredDerivative) < derivativeDeadbandDegreesPerSecond {
             return current
         }
+        let cutoff = minCutoff + beta * abs(filteredDerivative)
+        let alpha = smoothingAlpha(cutoff: cutoff, dt: safeDT)
         return wrap(angle: current + delta * alpha)
     }
 
@@ -200,6 +325,47 @@ final class HeadPoseEstimator {
             return wrap(angle: scaled)
         }
         return limit * tanh(scaled / limit)
+    }
+
+    private func applyRateDeadband(_ value: Double, threshold: Double) -> Double {
+        guard abs(value) > threshold else {
+            return 0
+        }
+        let sign = value >= 0 ? 1.0 : -1.0
+        return value - threshold * sign
+    }
+
+    private func smoothingAlpha(cutoff: Double, dt: TimeInterval) -> Double {
+        let resolvedCutoff = max(cutoff, 0.0001)
+        let tau = 1 / (2 * .pi * resolvedCutoff)
+        return dt / (tau + dt)
+    }
+
+    private func updateRuntimeGyroBias(
+        correctedGX: Double,
+        correctedGY: Double,
+        correctedGZ: Double,
+        accelerometerMagnitudeError: Double,
+        dt: TimeInterval
+    ) {
+        let isStationary = abs(correctedGX) <= stationaryGyroThresholdDegreesPerSecond
+            && abs(correctedGY) <= stationaryGyroThresholdDegreesPerSecond
+            && abs(correctedGZ) <= stationaryGyroThresholdDegreesPerSecond
+            && accelerometerMagnitudeError <= stationaryAccelMagnitudeTolerance
+        if !isStationary {
+            stationaryDuration = 0
+            return
+        }
+
+        stationaryDuration += dt
+        guard stationaryDuration >= runtimeBiasStationaryTimeout else {
+            return
+        }
+
+        let biasCoefficient = 2 * Double.pi * runtimeBiasCutoffHz * dt
+        gyroBiasX += correctedGX * biasCoefficient
+        gyroBiasY += correctedGY * biasCoefficient
+        gyroBiasZ += correctedGZ * biasCoefficient
     }
 
     private func wrap(angle: Double) -> Double {
