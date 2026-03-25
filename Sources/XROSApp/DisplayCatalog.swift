@@ -31,12 +31,13 @@ enum DisplayCatalog {
         return (0 ..< Int(resolvedCount)).map { index in
             let id = ids[index]
             let screen = screen(for: id)
+            let resolvedName = screen?.localizedName ?? "Display \(id)"
             return DisplayDescriptor(
                 id: id,
-                name: screen?.localizedName ?? "Display \(id)",
+                name: resolvedName,
                 bounds: CGDisplayBounds(id),
                 isBuiltin: CGDisplayIsBuiltin(id) != 0,
-                isVirtual: CGDisplayModelNumber(id) == virtualModelNumber,
+                isVirtual: isOSXRVirtualDisplay(id: id, name: resolvedName),
                 screen: screen
             )
         }
@@ -82,5 +83,18 @@ enum DisplayCatalog {
     private static func isLikelyXRDisplay(_ display: DisplayDescriptor) -> Bool {
         let lowercasedName = display.name.lowercased()
         return lowercasedName.contains("xreal") || lowercasedName.contains("nreal")
+    }
+
+    private static func isOSXRVirtualDisplay(id: CGDirectDisplayID, name: String) -> Bool {
+        if CGDisplayModelNumber(id) == virtualModelNumber {
+            return true
+        }
+
+        switch name.lowercased() {
+        case "xr left", "xr center", "xr right":
+            return true
+        default:
+            return false
+        }
     }
 }

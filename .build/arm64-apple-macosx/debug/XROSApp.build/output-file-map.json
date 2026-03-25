@@ -1,6 +1,6 @@
 {
   "": {
-    "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/master.swiftdeps"
+    "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/primary.swiftdeps"
   },
   "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift": {
     "dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.d",

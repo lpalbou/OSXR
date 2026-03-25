@@ -150,13 +150,19 @@ enum WorkspaceLayoutMode: Int, CaseIterable {
 }
 
 enum WorkspaceScreenSizePreset: Int, CaseIterable {
-    case size40 = 40
+    case size35 = 35
+    case size45 = 45
     case size55 = 55
-    case size70 = 70
+    case size65 = 65
+    case size75 = 75
     case size85 = 85
-    case size100 = 100
+    case size95 = 95
+    case size105 = 105
     case size115 = 115
-    case size130 = 130
+    case size125 = 125
+    case size135 = 135
+    case size145 = 145
+    case size155 = 155
 
     var diagonalInches: Float {
         Float(rawValue)
@@ -173,11 +179,19 @@ enum WorkspaceScreenSizePreset: Int, CaseIterable {
 }
 
 enum WorkspaceScreenDistancePreset: Int, CaseIterable {
+    case distance60 = 60
+    case distance80 = 80
+    case distance100 = 100
     case distance120 = 120
+    case distance140 = 140
     case distance160 = 160
+    case distance180 = 180
     case distance200 = 200
+    case distance220 = 220
     case distance240 = 240
+    case distance260 = 260
     case distance280 = 280
+    case distance300 = 300
 
     var meters: Float {
         Float(rawValue) / 100
@@ -248,9 +262,10 @@ final class SceneState {
         let curveDegrees = curvePreset.degrees
         let referencePixelWidth = Float(max(monitors.first?.pixelSize.width ?? 1920, 1))
         let metersPerPixel = widthMeters / referencePixelWidth
-        let angleGapPixels: Float = adjacentAngleDegrees < 20 ? 0 : (adjacentAngleDegrees / 1.4) + 25
-        let interScreenGapMeters = minimalVisibleGapMeters + metersPerPixel * angleGapPixels
-        let threeScreenExtraGapMeters = metersPerPixel * 45
+        let angleGapPixels: Float = adjacentAngleDegrees < 20 ? 0 : (adjacentAngleDegrees / 2) + 10
+        let curveGapPixels: Float = curveDegrees * 0.5
+        let interScreenGapMeters = minimalVisibleGapMeters + metersPerPixel * (angleGapPixels + curveGapPixels)
+        let threeScreenExtraGapMeters = metersPerPixel * 65
 
         for index in monitors.indices {
             monitors[index].pitchDegrees = 0
@@ -273,16 +288,12 @@ final class SceneState {
             case .threeScreens:
                 let angleRadians = adjacentAngleDegrees.radians
                 let sideOffset = widthMeters * 0.5 + interScreenGapMeters + threeScreenExtraGapMeters + cosf(angleRadians) * widthMeters * 0.5
-                let sideDistance = distanceMeters - sinf(angleRadians) * widthMeters * 0.5
                 let yaws: [Float] = [-adjacentAngleDegrees, 0, adjacentAngleDegrees]
                 let offsets: [Float] = [-sideOffset, 0, sideOffset]
                 let resolvedIndex = min(index, yaws.count - 1)
                 monitors[index].yawDegrees = yaws[resolvedIndex]
                 monitors[index].radialAngleDegrees = nil
                 monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
-                if resolvedIndex != 1 {
-                    monitors[index].distanceMeters = max(0.4, sideDistance)
-                }
             }
         }
     }
