@@ -119,10 +119,13 @@ The app stores user-facing layout preferences in `UserDefaults`, including:
 
 ### IMU Source
 
-`XREALIMUClient` connects to the XREAL One Pro IMU endpoint:
+`XREALIMUClient` auto-probes the XREAL One Pro IMU across the currently known firmware endpoints and packet formats.
 
-- host: `169.254.2.1`
+- hosts: `169.254.2.1` and `169.254.1.1`
 - port: `52998`
+- formats:
+  - legacy footer-delimited stream
+  - newer fixed 134-byte frame stream
 
 ### Display Capture Source
 

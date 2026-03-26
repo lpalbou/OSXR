@@ -23,7 +23,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var allVirtualMonitors: [MonitorSurface] = []
     private var hotkeyCenter: HotkeyCenter?
     private var overlayTimer: Timer?
-    private var windowRescueTimer: Timer?
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var imuStatus: IMUConnectionStatus = .disconnected("Waiting for XREAL One Pro IMU link...")
@@ -37,7 +36,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var isBootingWorkspace = false
     private var hasPlacedInitialWindows = false
     private var xrDisplayName = "XR"
-    private let debugLogURL = URL(fileURLWithPath: "/tmp/osxr-debug.log")
 
     override init() {
         super.init()
@@ -46,11 +44,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        try? FileManager.default.removeItem(at: debugLogURL)
         buildStatusMenu()
         startHotkeys()
         startOverlayTimer()
-        startWindowRescueTimer()
 
         Task { @MainActor in
             await startOrPromptWorkspace()
@@ -59,7 +55,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         overlayTimer?.invalidate()
-        windowRescueTimer?.invalidate()
         hotkeyCenter?.stop()
         captureCoordinator?.stop()
         imuClient.stop()
@@ -92,14 +87,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         await clearResidualVirtualDisplaysBeforeBoot()
 
-        let discoveredDisplays = DisplayCatalog.allDisplays()
-        debugLog("OSXR DEBUG pre-boot displays:")
-        for display in discoveredDisplays {
-            debugLog(
-                "  id=\(display.id) name=\(display.name) bounds=\(display.bounds) builtin=\(display.isBuiltin) virtual=\(display.isVirtual) hasScreen=\(display.screen != nil)"
-            )
-        }
-
         guard let xrDisplay = await waitForXRDisplayReady() else {
             xrDisplayName = "XR"
             permissionStatusMessage = "Connect XREAL One Pro to start the XR workspace."
@@ -108,12 +95,10 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         xrDisplayName = xrDisplay.name
-        debugLog("OSXR DEBUG selected initial XR display id=\(xrDisplay.id) name=\(xrDisplay.name) bounds=\(xrDisplay.bounds) hasScreen=\(xrDisplay.screen != nil)")
 
         var windowController: WorkspaceWindowController?
         var captureCoordinator: ScreenCaptureCoordinator?
         do {
-            debugLog("OSXR DEBUG boot step: create virtual displays for layout \(sceneState.layoutMode.rawValue)")
             let monitors = try virtualDisplayManager.createDefaultWorkspace(layoutMode: sceneState.layoutMode)
             allVirtualMonitors = monitors
             applyCurrentLayout()
@@ -131,10 +116,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
 
             xrDisplayName = targetDisplay.name
-            debugLog("OSXR DEBUG target XR display id=\(targetDisplay.id) name=\(targetDisplay.name) bounds=\(targetDisplay.bounds) hasScreen=\(targetDisplay.screen != nil)")
-            debugLog("OSXR DEBUG target NSScreen name=\(targetScreen.localizedName) frame=\(targetScreen.frame)")
 
-            debugLog("OSXR DEBUG boot step: create workspace window")
             let resolvedWindowController = try WorkspaceWindowController(
                 screen: targetScreen,
                 sceneState: sceneState,
@@ -147,28 +129,21 @@ final class AppController: NSObject, NSApplicationDelegate {
             scheduleCursorPlacement(force: true, afterNanoseconds: 250_000_000)
             scheduleInitialWindowPlacement()
 
-            debugLog("OSXR DEBUG boot step: create capture coordinator")
             let resolvedCaptureCoordinator = try ScreenCaptureCoordinator(device: resolvedWindowController.renderer.device)
             captureCoordinator = resolvedCaptureCoordinator
             self.captureCoordinator = resolvedCaptureCoordinator
             resolvedWindowController.renderer.captureCoordinator = resolvedCaptureCoordinator
             do {
-                debugLog("OSXR DEBUG boot step: start capture for displays \(monitors.map(\.id))")
                 try await resolvedCaptureCoordinator.startCapturing(displayIDs: monitors.map(\.id))
                 captureStatusMessage = nil
-                debugLog("OSXR DEBUG boot step: capture started")
             } catch {
-                debugLog("OSXR DEBUG capture start error: \(error.localizedDescription)")
                 captureStatusMessage = captureMessage(for: error)
                 nextCaptureRetryAt = Date().addingTimeInterval(1.5)
             }
 
-            debugLog("OSXR DEBUG boot step: start IMU and calibration")
             imuClient.start()
             beginCalibration()
-            debugLog("OSXR DEBUG boot step: boot complete")
         } catch {
-            debugLog("OSXR DEBUG boot failed: \(error.localizedDescription)")
             captureCoordinator?.stop()
             windowController?.window.close()
             workspaceWindowController = nil
@@ -200,11 +175,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         overlayTimer = Timer.scheduledTimer(timeInterval: 0.1, target: self, selector: #selector(handleOverlayTimer), userInfo: nil, repeats: true)
     }
 
-    private func startWindowRescueTimer() {
-        windowRescueTimer?.invalidate()
-        windowRescueTimer = Timer.scheduledTimer(timeInterval: 0.75, target: self, selector: #selector(handleWindowRescueTimer), userInfo: nil, repeats: true)
-    }
-
     @objc
     private func handleOverlayTimer() {
         if workspaceWindowController == nil, hasAllRequiredPermissions {
@@ -213,14 +183,6 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
         }
         refreshOverlay()
-    }
-
-    @objc
-    private func handleWindowRescueTimer() {
-        guard workspaceWindowController != nil else {
-            return
-        }
-        windowPlacementCoordinator.rescueWindowsToVisibleMonitors(sceneState.monitors)
     }
 
     private func refreshOverlay() {
@@ -396,10 +358,9 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         sceneState.layoutMode = mode
         persistPreferences()
-        applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
+        applyCurrentLayout()
         scheduleCursorPlacement(force: true)
-        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -533,23 +494,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         virtualDisplayManager.destroyAll()
     }
 
-    private func restartWorkspace() async {
-        guard hasAllRequiredPermissions else {
-            await startOrPromptWorkspace(forcePrompt: true)
-            return
-        }
-
-        guard !isBootingWorkspace else {
-            return
-        }
-
-        teardownWorkspace()
-        await waitForVirtualDisplays(count: 0)
-        isBootingWorkspace = true
-        await bootWorkspace()
-        isBootingWorkspace = false
-    }
-
     private var hasAllRequiredPermissions: Bool {
         CGPreflightScreenCaptureAccess() && AXIsProcessTrusted()
     }
@@ -601,7 +545,14 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         hasPlacedInitialWindows = true
-        scheduleWindowPlacementRefresh(afterNanoseconds: 900_000_000)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard self.workspaceWindowController != nil else {
+                return
+            }
+            self.windowPlacementCoordinator.placeVisibleWindows(on: self.sceneState.monitors)
+            self.windowPlacementCoordinator.rescueWindowsToVisibleMonitors(self.sceneState.monitors)
+        }
     }
 
     private func handleRecalibrateShortcut() {
@@ -704,19 +655,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         defaults.set(sceneState.curvePreset.rawValue, forKey: PreferenceKey.curvePreset)
     }
 
-    private func debugLog(_ message: String) {
-        let line = message + "\n"
-        let data = Data(line.utf8)
-        if FileManager.default.fileExists(atPath: debugLogURL.path),
-           let handle = try? FileHandle(forWritingTo: debugLogURL) {
-            defer { try? handle.close() }
-            try? handle.seekToEnd()
-            try? handle.write(contentsOf: data)
-        } else {
-            try? data.write(to: debugLogURL, options: .atomic)
-        }
-    }
-
     private func presentTransientOverlay(_ message: String) {
         sceneState.statusMessage = message
         workspaceWindowController?.setOverlayText(message)
@@ -748,7 +686,6 @@ final class AppController: NSObject, NSApplicationDelegate {
             return
         }
 
-        debugLog("OSXR DEBUG clearing residual virtual displays: \(residualDisplays.map(\.name))")
         virtualDisplayManager.destroyAll()
         await waitForVirtualDisplays(count: 0)
         try? await Task.sleep(nanoseconds: 250_000_000)
@@ -791,7 +728,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: delay)
             windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
-            windowPlacementCoordinator.rescueWindowsToVisibleMonitors(sceneState.monitors)
         }
     }
 

@@ -257,141 +257,45 @@ final class SceneState {
 
     func resetLayout() {
         let widthMeters = screenSizePreset.widthMeters
-        let baseDistanceMeters = screenDistancePreset.meters
+        let distanceMeters = screenDistancePreset.meters
         let adjacentAngleDegrees = max(anglePreset.degrees, 0)
         let curveDegrees = curvePreset.degrees
-        let curveRadians = curveDegrees.radians
         let referencePixelWidth = Float(max(monitors.first?.pixelSize.width ?? 1920, 1))
         let metersPerPixel = widthMeters / referencePixelWidth
         let angleGapPixels: Float = adjacentAngleDegrees < 20 ? 0 : (adjacentAngleDegrees / 2) + 10
         let curveGapPixels: Float = curveDegrees * 0.5
         let interScreenGapMeters = minimalVisibleGapMeters + metersPerPixel * (angleGapPixels + curveGapPixels)
-
-        let screenEdge = Self.panelEdgeMetrics(widthMeters: widthMeters, curvatureRadians: curveRadians)
+        let threeScreenExtraGapMeters = metersPerPixel * 65
 
         for index in monitors.indices {
             monitors[index].pitchDegrees = 0
             monitors[index].widthMeters = widthMeters
-            monitors[index].distanceMeters = baseDistanceMeters
+            monitors[index].distanceMeters = distanceMeters
             monitors[index].curvatureDegrees = curveDegrees
 
             switch layoutMode {
             case .twoScreens:
                 let halfAngle = adjacentAngleDegrees * 0.5
                 let resolvedIndex = min(index, 1)
-                let yawDegrees: Float = resolvedIndex == 0 ? -halfAngle : halfAngle
-                let center = Self.twoScreenCenterPosition(
-                    isLeft: resolvedIndex == 0,
-                    baseDistanceMeters: baseDistanceMeters,
-                    gapMeters: interScreenGapMeters,
-                    edge: screenEdge,
-                    yawDegrees: yawDegrees
-                )
-                monitors[index].yawDegrees = yawDegrees
+                let halfAngleRadians = halfAngle.radians
+                let projectedGapOffset = (distanceMeters + sinf(halfAngleRadians) * widthMeters * 0.5) * (interScreenGapMeters * 0.5 / max(distanceMeters, 0.001))
+                let centerOffset = cosf(halfAngleRadians) * widthMeters * 0.5 + projectedGapOffset
+                let yaws: [Float] = [-halfAngle, halfAngle]
+                let offsets: [Float] = [-centerOffset, centerOffset]
+                monitors[index].yawDegrees = yaws[resolvedIndex]
                 monitors[index].radialAngleDegrees = nil
-                monitors[index].distanceMeters = -center.z
-                monitors[index].lateralOffsetMeters = center.x
+                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
             case .threeScreens:
                 let resolvedIndex = min(index, 2)
-                let yawDegrees: Float
-                let center: simd_float3
-
-                switch resolvedIndex {
-                case 0:
-                    yawDegrees = -adjacentAngleDegrees
-                    center = Self.sideScreenCenterPosition(
-                        isLeft: true,
-                        baseDistanceMeters: baseDistanceMeters,
-                        gapMeters: interScreenGapMeters,
-                        centerEdge: screenEdge,
-                        sideEdge: screenEdge,
-                        yawDegrees: yawDegrees
-                    )
-                case 1:
-                    yawDegrees = 0
-                    center = simd_float3(0, 0, -baseDistanceMeters)
-                default:
-                    yawDegrees = adjacentAngleDegrees
-                    center = Self.sideScreenCenterPosition(
-                        isLeft: false,
-                        baseDistanceMeters: baseDistanceMeters,
-                        gapMeters: interScreenGapMeters,
-                        centerEdge: screenEdge,
-                        sideEdge: screenEdge,
-                        yawDegrees: yawDegrees
-                    )
-                }
-
-                monitors[index].yawDegrees = yawDegrees
+                let angleRadians = adjacentAngleDegrees.radians
+                let sideOffset = widthMeters * 0.5 + interScreenGapMeters + threeScreenExtraGapMeters + cosf(angleRadians) * widthMeters * 0.5
+                let yaws: [Float] = [-adjacentAngleDegrees, 0, adjacentAngleDegrees]
+                let offsets: [Float] = [-sideOffset, 0, sideOffset]
+                monitors[index].yawDegrees = yaws[resolvedIndex]
                 monitors[index].radialAngleDegrees = nil
-                monitors[index].distanceMeters = -center.z
-                monitors[index].lateralOffsetMeters = center.x
+                monitors[index].lateralOffsetMeters = offsets[resolvedIndex]
             }
         }
-    }
-
-    private static func panelEdgeMetrics(widthMeters: Float, curvatureRadians: Float) -> (x: Float, z: Float) {
-        guard abs(curvatureRadians) > 0.0001 else {
-            return (widthMeters * 0.5, 0)
-        }
-
-        let radius = widthMeters / abs(curvatureRadians)
-        let halfTheta = abs(curvatureRadians) * 0.5
-        return (
-            x: sinf(halfTheta) * radius,
-            z: (1 - cosf(halfTheta)) * radius
-        )
-    }
-
-    private static func twoScreenCenterPosition(
-        isLeft: Bool,
-        baseDistanceMeters: Float,
-        gapMeters: Float,
-        edge: (x: Float, z: Float),
-        yawDegrees: Float
-    ) -> simd_float3 {
-        let seamX = (gapMeters * 0.5) * (isLeft ? -1 : 1)
-        let seamZ = -baseDistanceMeters + edge.z
-        return panelCenterPositionForInnerEdge(
-            seamX: seamX,
-            seamZ: seamZ,
-            innerEdgeX: isLeft ? edge.x : -edge.x,
-            innerEdgeZ: edge.z,
-            yawDegrees: yawDegrees
-        )
-    }
-
-    private static func sideScreenCenterPosition(
-        isLeft: Bool,
-        baseDistanceMeters: Float,
-        gapMeters: Float,
-        centerEdge: (x: Float, z: Float),
-        sideEdge: (x: Float, z: Float),
-        yawDegrees: Float
-    ) -> simd_float3 {
-        let seamX = (centerEdge.x + gapMeters) * (isLeft ? -1 : 1)
-        let seamZ = -baseDistanceMeters + centerEdge.z
-        return panelCenterPositionForInnerEdge(
-            seamX: seamX,
-            seamZ: seamZ,
-            innerEdgeX: isLeft ? sideEdge.x : -sideEdge.x,
-            innerEdgeZ: sideEdge.z,
-            yawDegrees: yawDegrees
-        )
-    }
-
-    private static func panelCenterPositionForInnerEdge(
-        seamX: Float,
-        seamZ: Float,
-        innerEdgeX: Float,
-        innerEdgeZ: Float,
-        yawDegrees: Float
-    ) -> simd_float3 {
-        let yawRadians = yawDegrees.radians
-        let normal = simd_float3(-sinf(yawRadians), 0, cosf(yawRadians))
-        let right = simd_float3(cosf(yawRadians), 0, sinf(yawRadians))
-        let seamOffset = right * innerEdgeX + normal * innerEdgeZ
-        return simd_float3(seamX - seamOffset.x, 0, seamZ - seamOffset.z)
     }
 
     func activeMonitorIndex() -> Int? {

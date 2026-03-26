@@ -40,7 +40,7 @@ At a high level, `OSXR` does four things:
 
 1. Creates macOS virtual displays.
 2. Captures those displays with ScreenCaptureKit.
-3. Reads head-tracking data from the XREAL One Pro IMU link.
+3. Reads head-tracking data from the XREAL One Pro IMU link, automatically handling the currently known firmware endpoint and packet-format variants.
 4. Re-renders the captured desktops as curved or flat panels in a 3D workspace on the glasses.
 
 Important caveat:
