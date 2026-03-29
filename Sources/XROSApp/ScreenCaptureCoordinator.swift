@@ -59,7 +59,7 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
     func startCapturing(displayIDs: [CGDirectDisplayID]) async throws {
         let requestedDisplayIDs = Array(Set(displayIDs)).sorted()
         guard !requestedDisplayIDs.isEmpty else {
-            stop()
+            await stopAndWait()
             return
         }
 
@@ -100,6 +100,12 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
         for stream in streams {
             stream.stopCapture { _ in }
         }
+    }
+
+    func stopAndWait() async {
+        let streams = takeActiveStreams()
+        clearFrames()
+        await stop(streams: streams)
     }
 
     func latestTexture(for displayID: CGDirectDisplayID) -> MTLTexture? {
@@ -235,7 +241,7 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
 
 private final class DisplayStreamOutput: NSObject, SCStreamOutput {
     let displayID: CGDirectDisplayID
-    unowned let coordinator: ScreenCaptureCoordinator
+    weak var coordinator: ScreenCaptureCoordinator?
 
     init(displayID: CGDirectDisplayID, coordinator: ScreenCaptureCoordinator) {
         self.displayID = displayID
@@ -246,6 +252,6 @@ private final class DisplayStreamOutput: NSObject, SCStreamOutput {
         guard outputType == .screen else {
             return
         }
-        coordinator.pushFrame(displayID: displayID, sampleBuffer: sampleBuffer)
+        coordinator?.pushFrame(displayID: displayID, sampleBuffer: sampleBuffer)
     }
 }

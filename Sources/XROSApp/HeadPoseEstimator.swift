@@ -1,6 +1,7 @@
 import Foundation
 
 final class HeadPoseEstimator {
+    private let lock = NSRecursiveLock()
     private let pitchScale = 1.0
     private let yawScale = 128.0
     private let rollScale = 0.45
@@ -64,6 +65,8 @@ final class HeadPoseEstimator {
     private var rollLocked = false
 
     func startCalibration(duration: TimeInterval = 5) {
+        lock.lock()
+        defer { lock.unlock() }
         calibrationDuration = duration
         calibrationRequestedAt = Date()
         calibrationStartedAt = nil
@@ -88,6 +91,8 @@ final class HeadPoseEstimator {
     }
 
     func recenter() {
+        lock.lock()
+        defer { lock.unlock() }
         zeroYaw = yaw
         zeroPitch = pitch
         zeroRoll = roll
@@ -101,6 +106,8 @@ final class HeadPoseEstimator {
     }
 
     func setYawLocked(_ locked: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
         guard yawLocked != locked else {
             return
         }
@@ -111,6 +118,8 @@ final class HeadPoseEstimator {
     }
 
     func setPitchLocked(_ locked: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
         guard pitchLocked != locked else {
             return
         }
@@ -121,6 +130,8 @@ final class HeadPoseEstimator {
     }
 
     func setRollLocked(_ locked: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
         guard rollLocked != locked else {
             return
         }
@@ -130,11 +141,28 @@ final class HeadPoseEstimator {
         filteredRollVelocity = 0
     }
 
-    var isYawLocked: Bool { yawLocked }
-    var isPitchLocked: Bool { pitchLocked }
-    var isRollLocked: Bool { rollLocked }
+    var isYawLocked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return yawLocked
+    }
+
+    var isPitchLocked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return pitchLocked
+    }
+
+    var isRollLocked: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return rollLocked
+    }
 
     func process(sample: IMUSample) {
+        lock.lock()
+        defer { lock.unlock() }
+
         if isCalibrating {
             collectCalibration(sample: sample)
             return
@@ -199,7 +227,9 @@ final class HeadPoseEstimator {
     }
 
     var currentPose: HeadPose {
-        HeadPose(
+        lock.lock()
+        defer { lock.unlock() }
+        return HeadPose(
             yawRadians: yawLocked ? 0 : -Float(filteredYaw * .pi / 180),
             pitchRadians: pitchLocked ? 0 : -Float(filteredPitch * .pi / 180),
             rollRadians: rollLocked ? 0 : Float(filteredRoll * .pi / 180)
@@ -207,6 +237,8 @@ final class HeadPoseEstimator {
     }
 
     var overlayStatus: String? {
+        lock.lock()
+        defer { lock.unlock() }
         if isCalibrating {
             guard let calibrationStartedAt else {
                 return "Waiting for XREAL head-tracking data..."
@@ -219,7 +251,9 @@ final class HeadPoseEstimator {
     }
 
     var isReady: Bool {
-        !isCalibrating
+        lock.lock()
+        defer { lock.unlock() }
+        return !isCalibrating
     }
 
     private func collectCalibration(sample: IMUSample) {

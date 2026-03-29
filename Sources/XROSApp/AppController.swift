@@ -119,7 +119,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         windowPlacementRefreshTask?.cancel()
         cursorPlacementTask?.cancel()
         hotkeyCenter?.stop()
-        teardownWorkspace()
+        teardownWorkspaceImmediately()
     }
 
     private func bindIMUCallbacks() {
@@ -196,7 +196,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
         guard permissionState.canStartWorkspace else {
             if workspaceSession != nil {
-                teardownWorkspace()
+                await teardownWorkspace()
             }
 
             startupStatusMessage = missingScreenCaptureMessage(for: permissionState)
@@ -206,6 +206,34 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
             sceneState.statusMessage = startupStatusMessage
             return
+        }
+
+        if trigger == .layoutChanged, workspaceSession != nil {
+            do {
+                try await reconfigureWorkspaceLayout()
+                return
+            } catch {
+                await teardownWorkspace()
+
+                guard let xrDisplay = DisplayCatalog.preferredXRDisplay() else {
+                    startupStatusMessage = "Layout change failed: \(error.localizedDescription)"
+                    sceneState.statusMessage = startupStatusMessage
+                    return
+                }
+
+                startupStatusMessage = "Layout change failed in place. Rebuilding workspace..."
+                sceneState.statusMessage = startupStatusMessage
+
+                do {
+                    let rebuiltSession = try await bootWorkspace(on: xrDisplay)
+                    installWorkspace(rebuiltSession)
+                    return
+                } catch {
+                    startupStatusMessage = "Layout change failed: \(error.localizedDescription)"
+                    sceneState.statusMessage = startupStatusMessage
+                    return
+                }
+            }
         }
 
         if workspaceSession != nil {
@@ -228,7 +256,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 return
             }
 
-            teardownWorkspace()
+            await teardownWorkspace()
         }
 
         guard let xrDisplay = DisplayCatalog.preferredXRDisplay() else {
@@ -318,7 +346,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             )
             captureCoordinator = resolvedCaptureCoordinator
             try await resolvedCaptureCoordinator.startCapturing(displayIDs: sceneState.monitors.map(\.id))
-            resolvedWindowController.renderer.captureCoordinator = resolvedCaptureCoordinator
+            resolvedWindowController.renderer.setCaptureCoordinator(resolvedCaptureCoordinator)
 
             return WorkspaceSession(
                 xrDisplayID: stableXRDisplay.id,
@@ -328,12 +356,83 @@ final class AppController: NSObject, NSApplicationDelegate {
                 captureCoordinator: resolvedCaptureCoordinator
             )
         } catch {
-            captureCoordinator?.stop()
+            await captureCoordinator?.stopAndWait()
+            windowController?.renderer.setCaptureCoordinator(nil)
+            windowController?.renderer.updateMonitors([])
             windowController?.window.close()
             clearWorkspaceModel()
             virtualDisplayManager.destroyAll()
             throw error
         }
+    }
+
+    private func reconfigureWorkspaceLayout() async throws {
+        guard let session = workspaceSession else {
+            applyCurrentLayout()
+            return
+        }
+
+        guard let xrDisplay = DisplayCatalog.display(id: session.xrDisplayID),
+              xrDisplay.screen != nil
+        else {
+            throw WorkspaceBootError.xrDisplayUnavailable
+        }
+
+        suppressDisplayChangeHandling = true
+        defer { suppressDisplayChangeHandling = false }
+        extendDisplayStabilization(by: 4.0)
+
+        initialWindowPlacementTask?.cancel()
+        initialWindowPlacementTask = nil
+        windowPlacementRefreshTask?.cancel()
+        windowPlacementRefreshTask = nil
+        cursorPlacementTask?.cancel()
+        cursorPlacementTask = nil
+        hasPlacedInitialWindows = false
+
+        startupStatusMessage = "Updating XR layout..."
+        sceneState.statusMessage = startupStatusMessage
+
+        session.windowController.renderer.setCaptureCoordinator(nil)
+        await session.captureCoordinator.stopAndWait()
+
+        virtualDisplayManager.destroyAll()
+        _ = await waitUntil(timeout: 2.5, condition: {
+            DisplayCatalog.virtualDisplays().isEmpty
+        })
+
+        let preferredMainDisplayID = DisplayCatalog
+            .preferredDesktopCenterDisplay(excluding: [session.xrDisplayID])?
+            .id ?? CGMainDisplayID()
+
+        let virtualMonitors = try virtualDisplayManager.createDefaultWorkspace(
+            layoutMode: sceneState.layoutMode,
+            preferredMainDisplayID: preferredMainDisplayID
+        )
+        let virtualIDs = Set(virtualMonitors.map(\.id))
+        guard await waitUntil(timeout: 4.0, condition: {
+            self.currentVirtualDisplayIDs().isSuperset(of: virtualIDs)
+        }) else {
+            throw WorkspaceBootError.virtualDisplaysUnavailable
+        }
+
+        allVirtualMonitors = virtualMonitors
+        applyCurrentLayout()
+        sceneState.activeMonitorID = nil
+        try await session.captureCoordinator.startCapturing(displayIDs: sceneState.monitors.map(\.id))
+        session.windowController.renderer.setCaptureCoordinator(session.captureCoordinator)
+
+        workspaceSession = WorkspaceSession(
+            xrDisplayID: session.xrDisplayID,
+            xrDisplayName: xrDisplay.name,
+            virtualMonitors: virtualMonitors,
+            windowController: session.windowController,
+            captureCoordinator: session.captureCoordinator
+        )
+        xrDisplayName = xrDisplay.name
+
+        scheduleCursorPlacement(force: true, afterNanoseconds: 250_000_000)
+        scheduleInitialWindowPlacement()
     }
 
     private func installWorkspace(_ session: WorkspaceSession) {
@@ -353,7 +452,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func teardownWorkspace() {
+    private func teardownWorkspace() async {
         suppressDisplayChangeHandling = true
         defer { suppressDisplayChangeHandling = false }
         extendDisplayStabilization(by: 2.0)
@@ -369,12 +468,43 @@ final class AppController: NSObject, NSApplicationDelegate {
         cursorPlacementTask?.cancel()
         cursorPlacementTask = nil
 
-        workspaceSession?.captureCoordinator.stop()
-        workspaceSession?.windowController.window.close()
+        let session = workspaceSession
         workspaceSession = nil
 
         clearWorkspaceModel()
         imuClient.stop()
+        session?.windowController.renderer.setCaptureCoordinator(nil)
+        session?.windowController.renderer.updateMonitors([])
+        await session?.captureCoordinator.stopAndWait()
+        session?.windowController.window.close()
+        virtualDisplayManager.destroyAll()
+    }
+
+    private func teardownWorkspaceImmediately() {
+        suppressDisplayChangeHandling = true
+        defer { suppressDisplayChangeHandling = false }
+        extendDisplayStabilization(by: 2.0)
+
+        displayChangeTask?.cancel()
+        displayChangeTask = nil
+        transientOverlayTask?.cancel()
+        transientOverlayTask = nil
+        initialWindowPlacementTask?.cancel()
+        initialWindowPlacementTask = nil
+        windowPlacementRefreshTask?.cancel()
+        windowPlacementRefreshTask = nil
+        cursorPlacementTask?.cancel()
+        cursorPlacementTask = nil
+
+        let session = workspaceSession
+        workspaceSession = nil
+
+        clearWorkspaceModel()
+        imuClient.stop()
+        session?.windowController.renderer.setCaptureCoordinator(nil)
+        session?.windowController.renderer.updateMonitors([])
+        session?.captureCoordinator.stop()
+        session?.windowController.window.close()
         virtualDisplayManager.destroyAll()
     }
 
@@ -629,8 +759,9 @@ final class AppController: NSObject, NSApplicationDelegate {
         populateStatusMenu(statusMenu ?? NSMenu())
 
         if workspaceWindowController != nil {
-            teardownWorkspace()
-            scheduleRuntimeEvaluation(trigger: .layoutChanged)
+            DispatchQueue.main.async { [weak self] in
+                self?.scheduleRuntimeEvaluation(trigger: .layoutChanged)
+            }
         } else {
             applyCurrentLayout()
         }
@@ -994,6 +1125,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func applyCurrentLayout() {
         sceneState.monitors = visibleMonitors(for: sceneState.layoutMode)
         sceneState.resetLayout()
+        workspaceWindowController?.renderer.updateMonitors(sceneState.monitors)
     }
 
     private func visibleMonitors(for mode: WorkspaceLayoutMode) -> [MonitorSurface] {
@@ -1065,7 +1197,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func preferredCursorMonitor() -> MonitorSurface? {
         switch sceneState.layoutMode {
         case .twoScreens:
-            return sceneState.monitors.first(where: { $0.name == "XR Center" }) ?? sceneState.monitors.first
+            return sceneState.monitors.min { lhs, rhs in
+                abs(lhs.lateralOffsetMeters) < abs(rhs.lateralOffsetMeters)
+            }
         case .threeScreens, .fourScreens, .fiveScreens:
             return sceneState.monitors.first(where: { $0.name == "XR Center" }) ?? sceneState.monitors.first
         }

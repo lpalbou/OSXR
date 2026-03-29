@@ -23,9 +23,6 @@ private final class XRWorkspaceWindow: NSWindow {
 final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
 
-    var captureCoordinator: ScreenCaptureCoordinator?
-
-    private let sceneState: SceneState
     private let headPoseEstimator: HeadPoseEstimator
     private let commandQueue: MTLCommandQueue
     private let pipelineState: MTLRenderPipelineState
@@ -33,10 +30,12 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
     private let vertexBuffer: MTLBuffer
     private let vertexCount: Int
     private let placeholderTexture: MTLTexture
+    private let renderStateLock = NSLock()
+    private var renderMonitors: [MonitorSurface] = []
+    private var renderCaptureCoordinator: ScreenCaptureCoordinator?
 
     init(device: MTLDevice, sceneState: SceneState, headPoseEstimator: HeadPoseEstimator) throws {
         self.device = device
-        self.sceneState = sceneState
         self.headPoseEstimator = headPoseEstimator
 
         guard let commandQueue = device.makeCommandQueue() else {
@@ -74,9 +73,22 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         placeholderTexture = Self.makePlaceholderTexture(device: device)
 
         super.init()
+        updateMonitors(sceneState.monitors)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func updateMonitors(_ monitors: [MonitorSurface]) {
+        renderStateLock.lock()
+        renderMonitors = monitors
+        renderStateLock.unlock()
+    }
+
+    func setCaptureCoordinator(_ captureCoordinator: ScreenCaptureCoordinator?) {
+        renderStateLock.lock()
+        renderCaptureCoordinator = captureCoordinator
+        renderStateLock.unlock()
+    }
 
     func draw(in view: MTKView) {
         guard let renderPassDescriptor = view.currentRenderPassDescriptor,
@@ -101,7 +113,8 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         encoder.setDepthStencilState(depthStencilState)
         encoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
 
-        for monitor in sceneState.monitors {
+        let (monitors, captureCoordinator) = snapshotRenderState()
+        for monitor in monitors {
             var uniforms = ShaderUniforms(
                 viewProjectionMatrix: viewProjectionMatrix,
                 modelMatrix: monitor.modelMatrix,
@@ -115,6 +128,12 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
         encoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()
+    }
+
+    private func snapshotRenderState() -> ([MonitorSurface], ScreenCaptureCoordinator?) {
+        renderStateLock.lock()
+        defer { renderStateLock.unlock() }
+        return (renderMonitors, renderCaptureCoordinator)
     }
 
     private static func makePlaceholderTexture(device: MTLDevice) -> MTLTexture {

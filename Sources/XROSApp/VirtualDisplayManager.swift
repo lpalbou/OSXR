@@ -20,7 +20,7 @@ final class VirtualDisplayManager {
     static func desiredDisplayNames(for layoutMode: WorkspaceLayoutMode) -> [String] {
         switch layoutMode {
         case .twoScreens:
-            return ["XR Center", "XR Right"]
+            return ["XR Left", "XR Right"]
         case .threeScreens:
             return ["XR Left", "XR Center", "XR Right"]
         case .fourScreens:

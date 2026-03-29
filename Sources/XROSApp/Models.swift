@@ -270,6 +270,7 @@ final class SceneState {
         let widthMeters = screenSizePreset.widthMeters
         let distanceMeters = screenDistancePreset.meters
         let adjacentAngleDegrees = max(anglePreset.degrees, 0)
+        let twoScreenAngleDegrees = adjacentAngleDegrees * 0.5
         let curveDegrees = curvePreset.degrees
         let referencePixelWidth = Float(max(monitors.first?.pixelSize.width ?? 1920, 1))
         let metersPerPixel = widthMeters / referencePixelWidth
@@ -300,33 +301,61 @@ final class SceneState {
                 monitors[index].pitchDegrees = 0
                 monitors[index].distanceMeters = distanceMeters
             case "XR Left":
-                let placement = horizontalPlacement(
-                    side: .left,
-                    distanceMeters: distanceMeters,
-                    centerHalfWidth: halfWidthMeters,
-                    sideHalfWidth: halfWidthMeters,
-                    centerEdgeSagitta: horizontalSagitta,
-                    sideEdgeSagitta: horizontalSagitta,
-                    gapMeters: horizontalGapMeters,
-                    gapPixels: horizontalGapPixels,
-                    angleDegrees: adjacentAngleDegrees
-                )
-                monitors[index].yawDegrees = -adjacentAngleDegrees
+                let placement: (x: Float, distance: Float)
+                if layoutMode == .twoScreens {
+                    placement = symmetricHorizontalPlacement(
+                        side: .left,
+                        distanceMeters: distanceMeters,
+                        sideHalfWidth: halfWidthMeters,
+                        sideEdgeSagitta: horizontalSagitta,
+                        gapMeters: horizontalGapMeters,
+                        gapPixels: horizontalGapPixels,
+                        angleDegrees: twoScreenAngleDegrees
+                    )
+                    monitors[index].yawDegrees = -twoScreenAngleDegrees
+                } else {
+                    placement = horizontalPlacement(
+                        side: .left,
+                        distanceMeters: distanceMeters,
+                        centerHalfWidth: halfWidthMeters,
+                        sideHalfWidth: halfWidthMeters,
+                        centerEdgeSagitta: horizontalSagitta,
+                        sideEdgeSagitta: horizontalSagitta,
+                        gapMeters: horizontalGapMeters,
+                        gapPixels: horizontalGapPixels,
+                        angleDegrees: adjacentAngleDegrees
+                    )
+                    monitors[index].yawDegrees = -adjacentAngleDegrees
+                }
                 monitors[index].lateralOffsetMeters = placement.x
                 monitors[index].distanceMeters = placement.distance
             case "XR Right":
-                let placement = horizontalPlacement(
-                    side: .right,
-                    distanceMeters: distanceMeters,
-                    centerHalfWidth: halfWidthMeters,
-                    sideHalfWidth: halfWidthMeters,
-                    centerEdgeSagitta: horizontalSagitta,
-                    sideEdgeSagitta: horizontalSagitta,
-                    gapMeters: horizontalGapMeters,
-                    gapPixels: horizontalGapPixels,
-                    angleDegrees: adjacentAngleDegrees
-                )
-                monitors[index].yawDegrees = adjacentAngleDegrees
+                let placement: (x: Float, distance: Float)
+                if layoutMode == .twoScreens {
+                    placement = symmetricHorizontalPlacement(
+                        side: .right,
+                        distanceMeters: distanceMeters,
+                        sideHalfWidth: halfWidthMeters,
+                        sideEdgeSagitta: horizontalSagitta,
+                        gapMeters: horizontalGapMeters,
+                        gapPixels: horizontalGapPixels,
+                        angleDegrees: twoScreenAngleDegrees
+                    )
+                    monitors[index].yawDegrees = twoScreenAngleDegrees
+                } else {
+                    placement = horizontalPlacement(
+                        side: .right,
+                        distanceMeters: distanceMeters,
+                        centerHalfWidth: halfWidthMeters,
+                        sideHalfWidth: halfWidthMeters,
+                        centerEdgeSagitta: horizontalSagitta,
+                        sideEdgeSagitta: horizontalSagitta,
+                        gapMeters: horizontalGapMeters,
+                        gapPixels: horizontalGapPixels,
+                        angleDegrees: adjacentAngleDegrees
+                    )
+                    monitors[index].yawDegrees = adjacentAngleDegrees
+                }
                 monitors[index].lateralOffsetMeters = placement.x
                 monitors[index].distanceMeters = placement.distance
             case "XR Top":
@@ -424,6 +453,33 @@ final class SceneState {
         let desiredVisualGapRadians = horizontalGapRadians(for: gapPixels)
         let desiredRayAngle = atanf(centerEdgeX / max(-centerEdgeZ, 0.01)) + (sign * desiredVisualGapRadians)
         let desiredInnerEdgeX = tanf(desiredRayAngle) * (-innerEdgeZ)
+        let innerEdgeX: Float
+        switch side {
+        case .right:
+            innerEdgeX = max(minimumInnerEdgeX, desiredInnerEdgeX)
+        case .left:
+            innerEdgeX = min(minimumInnerEdgeX, desiredInnerEdgeX)
+        }
+        let centerX = innerEdgeX + sign * (cosf(angleRadians) * sideHalfWidth + sinf(angleRadians) * sideEdgeSagitta)
+        let centerZ = innerEdgeZ + sinf(angleRadians) * sideHalfWidth - cosf(angleRadians) * sideEdgeSagitta
+        return (centerX, -centerZ)
+    }
+
+    private func symmetricHorizontalPlacement(
+        side: HorizontalSide,
+        distanceMeters: Float,
+        sideHalfWidth: Float,
+        sideEdgeSagitta: Float,
+        gapMeters: Float,
+        gapPixels: Float,
+        angleDegrees: Float
+    ) -> (x: Float, distance: Float) {
+        let angleRadians = angleDegrees.radians
+        let sign: Float = side == .right ? 1 : -1
+        let innerEdgeZ = -distanceMeters
+        let minimumInnerEdgeX = sign * (gapMeters * 0.5)
+        let desiredVisualGapRadians = horizontalGapRadians(for: gapPixels) * 0.5
+        let desiredInnerEdgeX = tanf(sign * desiredVisualGapRadians) * (-innerEdgeZ)
         let innerEdgeX: Float
         switch side {
         case .right:
