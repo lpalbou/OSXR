@@ -30,9 +30,16 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
         let texture: MTLTexture
     }
 
+    private struct PreparedStream {
+        let displayID: CGDirectDisplayID
+        let stream: SCStream
+        let output: DisplayStreamOutput
+    }
+
     private let device: MTLDevice
     private let textureCache: CVMetalTextureCache
-    private let lock = NSLock()
+    private let frameLock = NSLock()
+    private let streamLock = NSLock()
     private var streams: [CGDirectDisplayID: SCStream] = [:]
     private var outputs: [CGDirectDisplayID: DisplayStreamOutput] = [:]
     private var frames: [CGDirectDisplayID: CapturedFrame] = [:]
@@ -50,51 +57,45 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
     }
 
     func startCapturing(displayIDs: [CGDirectDisplayID]) async throws {
+        let requestedDisplayIDs = Array(Set(displayIDs)).sorted()
+        guard !requestedDisplayIDs.isEmpty else {
+            stop()
+            return
+        }
+
         guard CGPreflightScreenCaptureAccess() else {
             throw ScreenCaptureCoordinatorError.permissionDenied
         }
 
-        let shareableContent = try await waitForShareableContent(for: displayIDs)
+        let shareableContent = try await waitForShareableContent(for: requestedDisplayIDs)
+        let preparedStreams = try requestedDisplayIDs.map { displayID in
+            try prepareStream(for: displayID, using: shareableContent)
+        }
 
-        for displayID in displayIDs {
-            guard let display = shareableContent.displays.first(where: { $0.displayID == displayID }) else {
-                continue
-            }
+        let previousStreams = takeActiveStreams()
+        clearFrames()
+        await stop(streams: previousStreams)
 
-            let filter = SCContentFilter(
-                display: display,
-                excludingApplications: [],
-                exceptingWindows: []
-            )
-
-            let configuration = SCStreamConfiguration()
-            configuration.width = Int(CGDisplayPixelsWide(displayID))
-            configuration.height = Int(CGDisplayPixelsHigh(displayID))
-            configuration.showsCursor = true
-            configuration.queueDepth = 5
-            configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
-            configuration.pixelFormat = kCVPixelFormatType_32BGRA
-
-            let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
-            let output = DisplayStreamOutput(displayID: displayID, coordinator: self)
-            try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: DispatchQueue(label: "com.xros.capture.\(displayID)"))
-            streams[displayID] = stream
-            outputs[displayID] = output
+        var startedStreams: [SCStream] = []
+        for preparedStream in preparedStreams {
             do {
-                try await stream.startCapture()
+                try await preparedStream.stream.startCapture()
+                startedStreams.append(preparedStream.stream)
             } catch {
-                throw ScreenCaptureCoordinatorError.streamStartFailed(displayID, error.localizedDescription)
+                await stop(streams: startedStreams + [preparedStream.stream])
+                throw ScreenCaptureCoordinatorError.streamStartFailed(
+                    preparedStream.displayID,
+                    error.localizedDescription
+                )
             }
         }
+
+        install(preparedStreams)
     }
 
     func stop() {
-        let streams = Array(self.streams.values)
-        self.streams.removeAll()
-        self.outputs.removeAll()
-        lock.lock()
-        frames.removeAll()
-        lock.unlock()
+        let streams = takeActiveStreams()
+        clearFrames()
 
         for stream in streams {
             stream.stopCapture { _ in }
@@ -102,8 +103,8 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
     }
 
     func latestTexture(for displayID: CGDirectDisplayID) -> MTLTexture? {
-        lock.lock()
-        defer { lock.unlock() }
+        frameLock.lock()
+        defer { frameLock.unlock() }
         return frames[displayID]?.texture
     }
 
@@ -135,26 +136,100 @@ final class ScreenCaptureCoordinator: @unchecked Sendable {
             return
         }
 
-        lock.lock()
+        frameLock.lock()
         frames[displayID] = CapturedFrame(backing: backingTexture, texture: texture)
-        lock.unlock()
+        frameLock.unlock()
     }
 
     private func waitForShareableContent(for displayIDs: [CGDirectDisplayID]) async throws -> SCShareableContent {
         var latest = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        for _ in 0 ..< 30 {
+        for _ in 0 ..< 40 {
             let availableIDs = Set(latest.displays.map(\.displayID))
             if Set(displayIDs).isSubset(of: availableIDs) {
                 return latest
             }
 
-            try await Task.sleep(nanoseconds: 250_000_000)
+            try await Task.sleep(nanoseconds: 100_000_000)
             latest = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         }
         let missingIDs = displayIDs.filter { displayID in
             !latest.displays.contains(where: { $0.displayID == displayID })
         }
         throw ScreenCaptureCoordinatorError.displaysUnavailable(missingIDs)
+    }
+
+    private func prepareStream(
+        for displayID: CGDirectDisplayID,
+        using shareableContent: SCShareableContent
+    ) throws -> PreparedStream {
+        guard let display = shareableContent.displays.first(where: { $0.displayID == displayID }) else {
+            throw ScreenCaptureCoordinatorError.displaysUnavailable([displayID])
+        }
+
+        let filter = SCContentFilter(
+            display: display,
+            excludingApplications: [],
+            exceptingWindows: []
+        )
+
+        let configuration = SCStreamConfiguration()
+        configuration.width = Int(CGDisplayPixelsWide(displayID))
+        configuration.height = Int(CGDisplayPixelsHigh(displayID))
+        configuration.showsCursor = true
+        configuration.queueDepth = 3
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
+        let output = DisplayStreamOutput(displayID: displayID, coordinator: self)
+        try stream.addStreamOutput(
+            output,
+            type: .screen,
+            sampleHandlerQueue: DispatchQueue(label: "com.xros.capture.\(displayID)")
+        )
+        return PreparedStream(displayID: displayID, stream: stream, output: output)
+    }
+
+    private func takeActiveStreams() -> [SCStream] {
+        streamLock.lock()
+        defer { streamLock.unlock() }
+
+        let streams = Array(self.streams.values)
+        self.streams.removeAll()
+        outputs.removeAll()
+        return streams
+    }
+
+    private func install(_ preparedStreams: [PreparedStream]) {
+        streamLock.lock()
+        defer { streamLock.unlock() }
+
+        streams = Dictionary(uniqueKeysWithValues: preparedStreams.map { ($0.displayID, $0.stream) })
+        outputs = Dictionary(uniqueKeysWithValues: preparedStreams.map { ($0.displayID, $0.output) })
+    }
+
+    private func clearFrames() {
+        frameLock.lock()
+        frames.removeAll()
+        frameLock.unlock()
+    }
+
+    private func stop(streams: [SCStream]) async {
+        guard !streams.isEmpty else {
+            return
+        }
+
+        for stream in streams {
+            await stop(stream: stream)
+        }
+    }
+
+    private func stop(stream: SCStream) async {
+        await withCheckedContinuation { continuation in
+            stream.stopCapture { _ in
+                continuation.resume()
+            }
+        }
     }
 }
 

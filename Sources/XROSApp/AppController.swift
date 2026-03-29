@@ -2,6 +2,26 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+private enum WorkspaceBootError: LocalizedError {
+    case xrDisplayUnavailable
+    case xrScreenUnavailable(String)
+    case virtualDisplaysUnavailable
+    case workspaceDisplaysUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .xrDisplayUnavailable:
+            return "Connect XREAL One Pro to start the XR workspace."
+        case .xrScreenUnavailable(let displayName):
+            return "\(displayName) is connected, but macOS did not expose a usable screen for OSXR."
+        case .virtualDisplaysUnavailable:
+            return "OSXR could not make the virtual displays available."
+        case .workspaceDisplaysUnavailable:
+            return "OSXR created virtual displays, but the selected layout did not resolve to visible monitors."
+        }
+    }
+}
+
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate {
     private enum PreferenceKey {
@@ -12,149 +32,94 @@ final class AppController: NSObject, NSApplicationDelegate {
         static let curvePreset = "xr-os.curvePreset"
     }
 
+    private enum RuntimeTrigger {
+        case launch
+        case displayChanged
+        case permissionChanged
+        case userRequested
+        case layoutChanged
+        case recovery
+    }
+
+    private struct PermissionState: Equatable {
+        let screenCaptureGranted: Bool
+        let accessibilityGranted: Bool
+
+        static var current: PermissionState {
+            PermissionState(
+                screenCaptureGranted: CGPreflightScreenCaptureAccess(),
+                accessibilityGranted: AXIsProcessTrusted()
+            )
+        }
+
+        var canStartWorkspace: Bool {
+            screenCaptureGranted
+        }
+    }
+
     private let sceneState = SceneState()
     private let headPoseEstimator = HeadPoseEstimator()
     private let virtualDisplayManager = VirtualDisplayManager()
     private let imuClient = XREALIMUClient()
     private let windowPlacementCoordinator = WindowPlacementCoordinator()
+    private let displayObserver = DisplayObserver()
 
-    private var workspaceWindowController: WorkspaceWindowController?
-    private var captureCoordinator: ScreenCaptureCoordinator?
+    private var workspaceSession: WorkspaceSession?
     private var allVirtualMonitors: [MonitorSurface] = []
     private var hotkeyCenter: HotkeyCenter?
     private var overlayTimer: Timer?
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
     private var imuStatus: IMUConnectionStatus = .disconnected("Waiting for XREAL One Pro IMU link...")
-    private var captureStatusMessage: String?
-    private var permissionStatusMessage = "Waiting for Screen Recording and Accessibility permission."
-    private var isRetryingCapture = false
-    private var nextCaptureRetryAt = Date.distantPast
+    private var startupStatusMessage = "Waiting for Screen Recording permission."
+    private var permissionState = PermissionState.current
     private var hasPromptedForScreenCaptureThisLaunch = false
     private var hasPromptedForAccessibilityThisLaunch = false
     private var hasShownPermissionDialog = false
-    private var isBootingWorkspace = false
     private var hasPlacedInitialWindows = false
     private var xrDisplayName = "XR"
+    private var transientOverlayMessage: String?
+    private var transientOverlayExpiresAt = Date.distantPast
+    private var transientOverlayStyle: WorkspaceWindowController.OverlayStyle = .standard
+    private var runtimeTask: Task<Void, Never>?
+    private var pendingRuntimeEvaluation = false
+    private var pendingRuntimeForcePrompt = false
+    private var suppressDisplayChangeHandling = false
+    private var displayStabilizationDeadline = Date.distantPast
+    private var displayChangeTask: Task<Void, Never>?
+    private var transientOverlayTask: Task<Void, Never>?
+    private var initialWindowPlacementTask: Task<Void, Never>?
+    private var windowPlacementRefreshTask: Task<Void, Never>?
+    private var cursorPlacementTask: Task<Void, Never>?
+
+    private var workspaceWindowController: WorkspaceWindowController? {
+        workspaceSession?.windowController
+    }
 
     override init() {
         super.init()
         restorePreferences()
         bindIMUCallbacks()
+        bindDisplayCallbacks()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildStatusMenu()
         startHotkeys()
         startOverlayTimer()
-
-        Task { @MainActor in
-            await startOrPromptWorkspace()
-        }
+        scheduleRuntimeEvaluation(trigger: .launch)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         overlayTimer?.invalidate()
+        runtimeTask?.cancel()
+        displayChangeTask?.cancel()
+        transientOverlayTask?.cancel()
+        initialWindowPlacementTask?.cancel()
+        windowPlacementRefreshTask?.cancel()
+        cursorPlacementTask?.cancel()
         hotkeyCenter?.stop()
-        captureCoordinator?.stop()
-        imuClient.stop()
-        virtualDisplayManager.destroyAll()
-    }
-
-    private func startOrPromptWorkspace(forcePrompt: Bool = false) async {
-        guard workspaceWindowController == nil, !isBootingWorkspace else {
-            return
-        }
-
-        if hasAllRequiredPermissions {
-            isBootingWorkspace = true
-            await bootWorkspace()
-            isBootingWorkspace = false
-            return
-        }
-
-        if forcePrompt || !hasShownPermissionDialog {
-            hasShownPermissionDialog = true
-            presentPermissionAlert()
-        }
-    }
-
-    private func bootWorkspace() async {
-        guard hasAllRequiredPermissions else {
-            permissionStatusMessage = "Waiting for Screen Recording and Accessibility permission."
-            return
-        }
-
-        await clearResidualVirtualDisplaysBeforeBoot()
-
-        guard let xrDisplay = await waitForXRDisplayReady() else {
-            xrDisplayName = "XR"
-            permissionStatusMessage = "Connect XREAL One Pro to start the XR workspace."
-            sceneState.statusMessage = permissionStatusMessage
-            return
-        }
-
-        xrDisplayName = xrDisplay.name
-
-        var windowController: WorkspaceWindowController?
-        var captureCoordinator: ScreenCaptureCoordinator?
-        do {
-            let monitors = try virtualDisplayManager.createDefaultWorkspace(layoutMode: sceneState.layoutMode)
-            allVirtualMonitors = monitors
-            applyCurrentLayout()
-            await waitForVirtualDisplays(count: allVirtualMonitors.count)
-            try? await Task.sleep(nanoseconds: 300_000_000)
-
-            guard let targetDisplay = await waitForXRDisplayReady(),
-                  let targetScreen = targetDisplay.screen
-            else {
-                throw NSError(
-                    domain: "osxr.window",
-                    code: 4,
-                    userInfo: [NSLocalizedDescriptionKey: "XREAL One Pro is connected, but macOS did not expose a usable screen after virtual display setup."]
-                )
-            }
-
-            xrDisplayName = targetDisplay.name
-
-            let resolvedWindowController = try WorkspaceWindowController(
-                screen: targetScreen,
-                sceneState: sceneState,
-                headPoseEstimator: headPoseEstimator
-            )
-            resolvedWindowController.show()
-            windowController = resolvedWindowController
-            workspaceWindowController = resolvedWindowController
-
-            scheduleCursorPlacement(force: true, afterNanoseconds: 250_000_000)
-            scheduleInitialWindowPlacement()
-
-            let resolvedCaptureCoordinator = try ScreenCaptureCoordinator(device: resolvedWindowController.renderer.device)
-            captureCoordinator = resolvedCaptureCoordinator
-            self.captureCoordinator = resolvedCaptureCoordinator
-            resolvedWindowController.renderer.captureCoordinator = resolvedCaptureCoordinator
-            do {
-                try await resolvedCaptureCoordinator.startCapturing(displayIDs: monitors.map(\.id))
-                captureStatusMessage = nil
-            } catch {
-                captureStatusMessage = captureMessage(for: error)
-                nextCaptureRetryAt = Date().addingTimeInterval(1.5)
-            }
-
-            imuClient.start()
-            beginCalibration()
-        } catch {
-            captureCoordinator?.stop()
-            windowController?.window.close()
-            workspaceWindowController = nil
-            self.captureCoordinator = nil
-            captureStatusMessage = nil
-            allVirtualMonitors = []
-            sceneState.monitors = []
-            sceneState.activeMonitorID = nil
-            virtualDisplayManager.destroyAll()
-            sceneState.statusMessage = "Startup failed: \(error.localizedDescription)"
-        }
+        teardownWorkspace()
     }
 
     private func bindIMUCallbacks() {
@@ -171,42 +136,349 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func bindDisplayCallbacks() {
+        displayObserver.onChange = { [weak self] in
+            self?.handleDisplayConfigurationChange()
+        }
+    }
+
+    private func handleDisplayConfigurationChange() {
+        guard !suppressDisplayChangeHandling else {
+            return
+        }
+
+        displayChangeTask?.cancel()
+        let delay = displayEventDelay()
+        displayChangeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard let self, !Task.isCancelled else {
+                return
+            }
+            self.displayChangeTask = nil
+            self.scheduleRuntimeEvaluation(trigger: .displayChanged)
+        }
+    }
+
+    private func startOrPromptWorkspace(forcePrompt: Bool = false) {
+        scheduleRuntimeEvaluation(trigger: .userRequested, forcePrompt: forcePrompt)
+    }
+
+    private func scheduleRuntimeEvaluation(
+        trigger: RuntimeTrigger,
+        forcePrompt: Bool = false
+    ) {
+        pendingRuntimeForcePrompt = pendingRuntimeForcePrompt || forcePrompt
+
+        guard runtimeTask == nil else {
+            pendingRuntimeEvaluation = true
+            return
+        }
+
+        let resolvedForcePrompt = pendingRuntimeForcePrompt
+        pendingRuntimeForcePrompt = false
+
+        runtimeTask = Task { @MainActor [self] in
+            await evaluateRuntime(trigger: trigger, forcePrompt: resolvedForcePrompt)
+            runtimeTask = nil
+
+            if pendingRuntimeEvaluation {
+                pendingRuntimeEvaluation = false
+                scheduleRuntimeEvaluation(trigger: .recovery)
+            }
+        }
+    }
+
+    private func evaluateRuntime(
+        trigger: RuntimeTrigger,
+        forcePrompt: Bool
+    ) async {
+        permissionState = PermissionState.current
+
+        guard permissionState.canStartWorkspace else {
+            if workspaceSession != nil {
+                teardownWorkspace()
+            }
+
+            startupStatusMessage = missingScreenCaptureMessage(for: permissionState)
+            if forcePrompt || !hasShownPermissionDialog {
+                hasShownPermissionDialog = true
+                presentPermissionAlert(permissionState: permissionState)
+            }
+            sceneState.statusMessage = startupStatusMessage
+            return
+        }
+
+        if workspaceSession != nil {
+            let isHealthy: Bool
+            switch trigger {
+            case .displayChanged, .recovery:
+                isHealthy = await waitUntil(timeout: 1.5, condition: { [self] in
+                    workspaceSession.flatMap(workspaceSessionIsHealthy) ?? false
+                })
+            case .launch, .permissionChanged, .userRequested, .layoutChanged:
+                isHealthy = workspaceSession.flatMap(workspaceSessionIsHealthy) ?? false
+            }
+
+            if isHealthy, let workspaceSession {
+                if let xrDisplay = DisplayCatalog.display(id: workspaceSession.xrDisplayID) {
+                    xrDisplayName = xrDisplay.name
+                } else {
+                    xrDisplayName = workspaceSession.xrDisplayName
+                }
+                return
+            }
+
+            teardownWorkspace()
+        }
+
+        guard let xrDisplay = DisplayCatalog.preferredXRDisplay() else {
+            xrDisplayName = "XR"
+            startupStatusMessage = disconnectedXRMessage
+            sceneState.statusMessage = startupStatusMessage
+            return
+        }
+
+        extendDisplayStabilization(by: 4.0)
+        startupStatusMessage = "Preparing XR workspace on \(xrDisplay.name)..."
+        sceneState.statusMessage = startupStatusMessage
+
+        do {
+            let workspaceSession = try await bootWorkspace(on: xrDisplay)
+            installWorkspace(workspaceSession)
+        } catch is CancellationError {
+            return
+        } catch {
+            startupStatusMessage = "Startup failed: \(error.localizedDescription)"
+            sceneState.statusMessage = startupStatusMessage
+        }
+    }
+
+    private func workspaceSessionIsHealthy(_ session: WorkspaceSession) -> Bool {
+        guard let xrDisplay = DisplayCatalog.display(id: session.xrDisplayID),
+              xrDisplay.screen != nil,
+              DisplayCatalog.isLikelyXRDisplay(xrDisplay)
+        else {
+            return false
+        }
+
+        let availableVirtualIDs = Set(DisplayCatalog.virtualDisplays().map(\.id))
+        return Set(session.virtualMonitors.map(\.id)).isSubset(of: availableVirtualIDs)
+    }
+
+    private func bootWorkspace(on xrDisplay: DisplayDescriptor) async throws -> WorkspaceSession {
+        suppressDisplayChangeHandling = true
+        defer { suppressDisplayChangeHandling = false }
+        extendDisplayStabilization(by: 4.0)
+
+        var windowController: WorkspaceWindowController?
+        var captureCoordinator: ScreenCaptureCoordinator?
+
+        do {
+            await clearResidualVirtualDisplaysBeforeBoot()
+
+            guard let stableXRDisplay = await waitForXRDisplay(id: xrDisplay.id, timeout: 2.0) else {
+                throw WorkspaceBootError.xrDisplayUnavailable
+            }
+
+            let preferredMainDisplayID = DisplayCatalog
+                .preferredDesktopCenterDisplay(excluding: [stableXRDisplay.id])?
+                .id ?? CGMainDisplayID()
+
+            let virtualMonitors = try virtualDisplayManager.createDefaultWorkspace(
+                layoutMode: sceneState.layoutMode,
+                preferredMainDisplayID: preferredMainDisplayID
+            )
+            let virtualIDs = Set(virtualMonitors.map(\.id))
+            guard await waitUntil(timeout: 4.0, condition: {
+                self.currentVirtualDisplayIDs().isSuperset(of: virtualIDs)
+            }) else {
+                throw WorkspaceBootError.virtualDisplaysUnavailable
+            }
+
+            allVirtualMonitors = virtualMonitors
+            applyCurrentLayout()
+
+            guard !sceneState.monitors.isEmpty else {
+                throw WorkspaceBootError.workspaceDisplaysUnavailable
+            }
+
+            guard let targetScreen = await waitForScreen(for: stableXRDisplay.id, timeout: 2.0) else {
+                throw WorkspaceBootError.xrScreenUnavailable(stableXRDisplay.name)
+            }
+
+            let resolvedWindowController = try WorkspaceWindowController(
+                screen: targetScreen,
+                sceneState: sceneState,
+                headPoseEstimator: headPoseEstimator
+            )
+            windowController = resolvedWindowController
+
+            let resolvedCaptureCoordinator = try ScreenCaptureCoordinator(
+                device: resolvedWindowController.renderer.device
+            )
+            captureCoordinator = resolvedCaptureCoordinator
+            try await resolvedCaptureCoordinator.startCapturing(displayIDs: sceneState.monitors.map(\.id))
+            resolvedWindowController.renderer.captureCoordinator = resolvedCaptureCoordinator
+
+            return WorkspaceSession(
+                xrDisplayID: stableXRDisplay.id,
+                xrDisplayName: stableXRDisplay.name,
+                virtualMonitors: virtualMonitors,
+                windowController: resolvedWindowController,
+                captureCoordinator: resolvedCaptureCoordinator
+            )
+        } catch {
+            captureCoordinator?.stop()
+            windowController?.window.close()
+            clearWorkspaceModel()
+            virtualDisplayManager.destroyAll()
+            throw error
+        }
+    }
+
+    private func installWorkspace(_ session: WorkspaceSession) {
+        workspaceSession = session
+        xrDisplayName = session.xrDisplayName
+        hasPlacedInitialWindows = false
+        extendDisplayStabilization(by: 4.0)
+
+        session.windowController.show()
+        imuClient.start()
+        beginCalibration()
+        scheduleCursorPlacement(force: true, afterNanoseconds: 250_000_000)
+        scheduleInitialWindowPlacement()
+
+        if !permissionState.accessibilityGranted {
+            presentTransientOverlay("Accessibility is disabled. Window placement stays manual.")
+        }
+    }
+
+    private func teardownWorkspace() {
+        suppressDisplayChangeHandling = true
+        defer { suppressDisplayChangeHandling = false }
+        extendDisplayStabilization(by: 2.0)
+
+        displayChangeTask?.cancel()
+        displayChangeTask = nil
+        transientOverlayTask?.cancel()
+        transientOverlayTask = nil
+        initialWindowPlacementTask?.cancel()
+        initialWindowPlacementTask = nil
+        windowPlacementRefreshTask?.cancel()
+        windowPlacementRefreshTask = nil
+        cursorPlacementTask?.cancel()
+        cursorPlacementTask = nil
+
+        workspaceSession?.captureCoordinator.stop()
+        workspaceSession?.windowController.window.close()
+        workspaceSession = nil
+
+        clearWorkspaceModel()
+        imuClient.stop()
+        virtualDisplayManager.destroyAll()
+    }
+
+    private func clearWorkspaceModel() {
+        allVirtualMonitors = []
+        sceneState.monitors = []
+        sceneState.activeMonitorID = nil
+        hasPlacedInitialWindows = false
+    }
+
+    private var disconnectedXRMessage: String {
+        if permissionState.accessibilityGranted {
+            return "Connect XREAL One Pro to start the XR workspace."
+        }
+
+        return "Connect XREAL One Pro to start the XR workspace. Accessibility is still disabled, so window placement will stay manual."
+    }
+
+    private func missingScreenCaptureMessage(for permissionState: PermissionState) -> String {
+        if permissionState.accessibilityGranted {
+            return "Screen Recording is required to start the XR workspace."
+        }
+
+        return "Screen Recording is required to start the XR workspace. Accessibility is also recommended for automatic window placement."
+    }
+
+    private func extendDisplayStabilization(by duration: TimeInterval) {
+        let candidateDeadline = Date().addingTimeInterval(duration)
+        if candidateDeadline > displayStabilizationDeadline {
+            displayStabilizationDeadline = candidateDeadline
+        }
+    }
+
+    private func displayEventDelay() -> UInt64 {
+        let stabilizationDelay = max(displayStabilizationDeadline.timeIntervalSinceNow, 0)
+        let totalDelay = stabilizationDelay + 0.75
+        return UInt64(totalDelay * 1_000_000_000)
+    }
+
     private func startOverlayTimer() {
-        overlayTimer = Timer.scheduledTimer(timeInterval: 0.1, target: self, selector: #selector(handleOverlayTimer), userInfo: nil, repeats: true)
+        overlayTimer = Timer.scheduledTimer(
+            timeInterval: 0.1,
+            target: self,
+            selector: #selector(handleOverlayTimer),
+            userInfo: nil,
+            repeats: true
+        )
     }
 
     @objc
     private func handleOverlayTimer() {
-        if workspaceWindowController == nil, hasAllRequiredPermissions {
-            Task { @MainActor in
-                await startOrPromptWorkspace()
-            }
-        }
+        syncPermissionState()
         refreshOverlay()
     }
 
-    private func refreshOverlay() {
-        if workspaceWindowController != nil {
-            maybeRecoverCapture()
+    private func syncPermissionState() {
+        let currentPermissionState = PermissionState.current
+        guard currentPermissionState != permissionState else {
+            return
         }
 
+        permissionState = currentPermissionState
+        scheduleRuntimeEvaluation(trigger: .permissionChanged)
+    }
+
+    private func refreshOverlay() {
         let overlayText: String?
+        let overlayStyle: WorkspaceWindowController.OverlayStyle
+
         if workspaceWindowController == nil {
-            overlayText = permissionStatusMessage
-        } else if let captureStatusMessage {
-            overlayText = captureStatusMessage
+            overlayText = startupStatusMessage
+            overlayStyle = .standard
         } else if !imuStatus.isConnected {
             overlayText = imuStatus.message
+            overlayStyle = .standard
         } else if let calibrationText = headPoseEstimator.overlayStatus {
             overlayText = calibrationText
+            overlayStyle = .calibration
+        } else if let transientOverlayMessage,
+                  Date() < transientOverlayExpiresAt
+        {
+            overlayText = transientOverlayMessage
+            overlayStyle = transientOverlayStyle
         } else {
             overlayText = nil
+            overlayStyle = .standard
         }
 
-        sceneState.statusMessage = overlayText ?? "XR workspace ready on \(xrDisplayName)"
-        workspaceWindowController?.setOverlayText(overlayText)
+        sceneState.statusMessage = overlayText ?? defaultStatusMessage
+        workspaceWindowController?.setOverlayText(overlayText, style: overlayStyle)
         statusItem?.button?.contentTintColor = nil
         statusItem?.button?.toolTip = sceneState.statusMessage
+    }
+
+    private var defaultStatusMessage: String {
+        guard workspaceWindowController != nil else {
+            return startupStatusMessage
+        }
+
+        if permissionState.accessibilityGranted {
+            return "XR workspace ready on \(xrDisplayName)"
+        }
+
+        return "XR workspace ready on \(xrDisplayName). Accessibility is disabled, so window placement is manual."
     }
 
     private func buildStatusMenu() {
@@ -223,7 +495,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         populateStatusMenu(menu)
         statusItem.menu = menu
-        self.statusMenu = menu
+        statusMenu = menu
         self.statusItem = statusItem
     }
 
@@ -329,9 +601,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc
     private func recalibrateAction() {
         guard workspaceWindowController != nil else {
-            Task { @MainActor in
-                await startOrPromptWorkspace(forcePrompt: true)
-            }
+            startOrPromptWorkspace(forcePrompt: true)
             return
         }
         beginCalibration()
@@ -340,9 +610,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc
     private func recenterAction() {
         guard workspaceWindowController != nil else {
-            Task { @MainActor in
-                await startOrPromptWorkspace(forcePrompt: true)
-            }
+            startOrPromptWorkspace(forcePrompt: true)
             return
         }
         recenterWorkspace()
@@ -359,8 +627,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         sceneState.layoutMode = mode
         persistPreferences()
         populateStatusMenu(statusMenu ?? NSMenu())
-        applyCurrentLayout()
-        scheduleCursorPlacement(force: true)
+
+        if workspaceWindowController != nil {
+            teardownWorkspace()
+            scheduleRuntimeEvaluation(trigger: .layoutChanged)
+        } else {
+            applyCurrentLayout()
+        }
     }
 
     @objc
@@ -376,6 +649,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
         scheduleCursorPlacement(force: false)
+        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -391,6 +665,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
         scheduleCursorPlacement(force: false)
+        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -406,6 +681,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
         scheduleCursorPlacement(force: false)
+        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -420,6 +696,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         persistPreferences()
         applyCurrentLayout()
         populateStatusMenu(statusMenu ?? NSMenu())
+        scheduleWindowPlacementRefresh()
     }
 
     @objc
@@ -445,83 +722,68 @@ final class AppController: NSObject, NSApplicationDelegate {
         NSApplication.shared.terminate(nil)
     }
 
-    private func retryCapture(prompt: Bool) async {
-        guard let captureCoordinator else {
+    private func presentPermissionAlert(permissionState: PermissionState) {
+        let needsScreenCapture = !permissionState.screenCaptureGranted
+        let needsAccessibility = !permissionState.accessibilityGranted
+        guard needsScreenCapture || needsAccessibility else {
             return
         }
 
-        if prompt {
-            _ = requestScreenCapturePermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
-        }
-        captureCoordinator.stop()
-
-        do {
-            try await captureCoordinator.startCapturing(displayIDs: sceneState.monitors.map(\.id))
-            captureStatusMessage = nil
-            nextCaptureRetryAt = .distantPast
-        } catch {
-            captureStatusMessage = captureMessage(for: error)
-            nextCaptureRetryAt = Date().addingTimeInterval(1.5)
-        }
-    }
-
-    private func maybeRecoverCapture() {
-        guard captureStatusMessage != nil,
-              !isRetryingCapture,
-              Date() >= nextCaptureRetryAt,
-              CGPreflightScreenCaptureAccess()
-        else {
-            return
-        }
-
-        isRetryingCapture = true
-        Task { @MainActor in
-            await retryCapture(prompt: false)
-            isRetryingCapture = false
-        }
-    }
-
-    private func teardownWorkspace() {
-        captureCoordinator?.stop()
-        captureCoordinator = nil
-        workspaceWindowController?.window.close()
-        workspaceWindowController = nil
-        captureStatusMessage = nil
-        allVirtualMonitors = []
-        sceneState.monitors = []
-        sceneState.activeMonitorID = nil
-        hasPlacedInitialWindows = false
-        virtualDisplayManager.destroyAll()
-    }
-
-    private var hasAllRequiredPermissions: Bool {
-        CGPreflightScreenCaptureAccess() && AXIsProcessTrusted()
-    }
-
-    private func presentPermissionAlert() {
-        permissionStatusMessage = "OSXR needs Screen Recording and Accessibility before starting the XR workspace."
+        startupStatusMessage = needsScreenCapture
+            ? missingScreenCaptureMessage(for: permissionState)
+            : "Accessibility is optional, but OSXR needs it for automatic window placement."
 
         NSApplication.shared.activate(ignoringOtherApps: true)
 
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Allow Permissions To Start OSXR"
-        alert.informativeText = "OSXR needs Screen Recording and Accessibility before it can start the XR workspace. Approve the macOS permission prompts first. The workspace will not open until access is granted."
+        alert.messageText = needsScreenCapture
+            ? "Allow Permissions To Start OSXR"
+            : "Allow Accessibility For OSXR"
+        alert.informativeText = permissionPromptMessage(
+            needsScreenCapture: needsScreenCapture,
+            needsAccessibility: needsAccessibility
+        )
         alert.addButton(withTitle: "Grant Permissions")
         alert.addButton(withTitle: "Not Now")
         alert.addButton(withTitle: "Quit")
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            _ = requestScreenCapturePermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
-            _ = requestAccessibilityPermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
-            permissionStatusMessage = hasAllRequiredPermissions
-                ? "Permissions granted. Starting XR workspace..."
-                : "Finish granting Screen Recording and Accessibility, then OSXR will start automatically."
+            if needsScreenCapture {
+                _ = requestScreenCapturePermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
+            }
+            if needsAccessibility {
+                _ = requestAccessibilityPermissionIfNeeded(prompt: true, allowRepeatPrompt: true)
+            }
+
+            self.permissionState = PermissionState.current
+            startupStatusMessage = self.permissionState.canStartWorkspace
+                ? "Permissions updated. Starting XR workspace..."
+                : missingScreenCaptureMessage(for: self.permissionState)
+            scheduleRuntimeEvaluation(trigger: .permissionChanged)
         case .alertThirdButtonReturn:
             quitAction()
         default:
-            permissionStatusMessage = "Open OSXR from the menu bar when you're ready to grant permissions."
+            startupStatusMessage = needsScreenCapture
+                ? "Grant Screen Recording when you're ready to start OSXR."
+                : "Grant Accessibility when you want automatic window placement."
+        }
+    }
+
+    private func permissionPromptMessage(
+        needsScreenCapture: Bool,
+        needsAccessibility: Bool
+    ) -> String {
+        switch (needsScreenCapture, needsAccessibility) {
+        case (true, true):
+            return "Screen Recording is required to show the virtual desktops. Accessibility is optional, but it lets OSXR place and rescue app windows onto the XR monitors."
+        case (true, false):
+            return "Screen Recording is required to show the XR workspace."
+        case (false, true):
+            return "Accessibility is optional, but it lets OSXR place and rescue app windows onto the XR monitors."
+        case (false, false):
+            return ""
         }
     }
 
@@ -545,21 +807,21 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
 
         hasPlacedInitialWindows = true
-        Task { @MainActor in
+        initialWindowPlacementTask?.cancel()
+        initialWindowPlacementTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 900_000_000)
-            guard self.workspaceWindowController != nil else {
+            guard let self, self.workspaceWindowController != nil else {
                 return
             }
             self.windowPlacementCoordinator.placeVisibleWindows(on: self.sceneState.monitors)
             self.windowPlacementCoordinator.rescueWindowsToVisibleMonitors(self.sceneState.monitors)
+            self.initialWindowPlacementTask = nil
         }
     }
 
     private func handleRecalibrateShortcut() {
         guard workspaceWindowController != nil else {
-            Task { @MainActor in
-                await startOrPromptWorkspace(forcePrompt: true)
-            }
+            startOrPromptWorkspace(forcePrompt: true)
             return
         }
         beginCalibration()
@@ -567,32 +829,16 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     private func handleRecenterShortcut() {
         guard workspaceWindowController != nil else {
-            Task { @MainActor in
-                await startOrPromptWorkspace(forcePrompt: true)
-            }
+            startOrPromptWorkspace(forcePrompt: true)
             return
         }
         recenterWorkspace()
     }
 
-    private func captureMessage(for error: Error) -> String {
-        guard let captureError = error as? ScreenCaptureCoordinatorError else {
-            return "Unable to start capturing the virtual displays: \(error.localizedDescription)"
-        }
-
-        switch captureError {
-        case .permissionDenied:
-            return "Screen Recording permission is required. Approve the prompt, then capture will start automatically."
-        case .displaysUnavailable:
-            return "Waiting for the virtual displays to become available for capture..."
-        case .streamStartFailed:
-            return "The virtual displays were created, but ScreenCaptureKit could not attach yet. Retrying automatically..."
-        case .textureCacheUnavailable:
-            return captureError.localizedDescription
-        }
-    }
-
-    private func requestScreenCapturePermissionIfNeeded(prompt: Bool, allowRepeatPrompt: Bool = false) -> Bool {
+    private func requestScreenCapturePermissionIfNeeded(
+        prompt: Bool,
+        allowRepeatPrompt: Bool = false
+    ) -> Bool {
         if CGPreflightScreenCaptureAccess() {
             return true
         }
@@ -609,7 +855,10 @@ final class AppController: NSObject, NSApplicationDelegate {
         return CGRequestScreenCaptureAccess()
     }
 
-    private func requestAccessibilityPermissionIfNeeded(prompt: Bool, allowRepeatPrompt: Bool = false) -> Bool {
+    private func requestAccessibilityPermissionIfNeeded(
+        prompt: Bool,
+        allowRepeatPrompt: Bool = false
+    ) -> Bool {
         if AXIsProcessTrusted() {
             return true
         }
@@ -655,69 +904,103 @@ final class AppController: NSObject, NSApplicationDelegate {
         defaults.set(sceneState.curvePreset.rawValue, forKey: PreferenceKey.curvePreset)
     }
 
-    private func presentTransientOverlay(_ message: String) {
-        sceneState.statusMessage = message
-        workspaceWindowController?.setOverlayText(message)
+    private func presentTransientOverlay(
+        _ message: String,
+        style: WorkspaceWindowController.OverlayStyle = .standard
+    ) {
+        transientOverlayTask?.cancel()
 
-        Task { @MainActor [weak self] in
+        transientOverlayMessage = message
+        transientOverlayExpiresAt = Date().addingTimeInterval(2)
+        transientOverlayStyle = style
+
+        transientOverlayTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard let self else {
+            guard let self, !Task.isCancelled else {
                 return
             }
-            if self.sceneState.statusMessage == message {
-                self.workspaceWindowController?.setOverlayText(nil)
+            if self.transientOverlayMessage == message {
+                self.transientOverlayMessage = nil
+                self.transientOverlayExpiresAt = .distantPast
+                self.transientOverlayStyle = .standard
             }
-        }
-    }
-
-    private func waitForVirtualDisplays(count targetCount: Int) async {
-        for _ in 0 ..< 24 {
-            let currentCount = DisplayCatalog.allDisplays().filter(\.isVirtual).count
-            if currentCount == targetCount {
-                return
-            }
-            try? await Task.sleep(nanoseconds: 125_000_000)
+            self.transientOverlayTask = nil
         }
     }
 
     private func clearResidualVirtualDisplaysBeforeBoot() async {
-        let residualDisplays = DisplayCatalog.allDisplays().filter(\.isVirtual)
-        guard !residualDisplays.isEmpty else {
+        guard !DisplayCatalog.virtualDisplays().isEmpty else {
             return
         }
 
         virtualDisplayManager.destroyAll()
-        await waitForVirtualDisplays(count: 0)
-        try? await Task.sleep(nanoseconds: 250_000_000)
+        _ = await waitUntil(timeout: 2.5, condition: {
+            DisplayCatalog.virtualDisplays().isEmpty
+        })
     }
 
-    private func waitForXRDisplayReady() async -> DisplayDescriptor? {
-        for _ in 0 ..< 32 {
-            if let display = DisplayCatalog.preferredXRDisplay(),
-               display.screen != nil {
-                return display
+    private func waitForXRDisplay(
+        id displayID: CGDirectDisplayID,
+        timeout: TimeInterval
+    ) async -> DisplayDescriptor? {
+        _ = await waitUntil(timeout: timeout, condition: {
+            guard let display = DisplayCatalog.display(id: displayID) else {
+                return false
             }
-            try? await Task.sleep(nanoseconds: 125_000_000)
+            return display.screen != nil && DisplayCatalog.isLikelyXRDisplay(display)
+        })
+        return DisplayCatalog.display(id: displayID)
+    }
+
+    private func waitForScreen(
+        for displayID: CGDirectDisplayID,
+        timeout: TimeInterval
+    ) async -> NSScreen? {
+        _ = await waitUntil(timeout: timeout, condition: {
+            DisplayCatalog.display(id: displayID)?.screen != nil
+        })
+        return DisplayCatalog.display(id: displayID)?.screen
+    }
+
+    private func waitUntil(
+        timeout: TimeInterval,
+        pollIntervalNanoseconds: UInt64 = 100_000_000,
+        condition: @escaping @MainActor () -> Bool
+    ) async -> Bool {
+        if condition() {
+            return true
         }
-        return nil
+
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if Task.isCancelled {
+                return false
+            }
+
+            try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
+
+            if condition() {
+                return true
+            }
+        }
+
+        return condition()
+    }
+
+    private func currentVirtualDisplayIDs() -> Set<CGDirectDisplayID> {
+        Set(DisplayCatalog.virtualDisplays().map(\.id))
     }
 
     private func applyCurrentLayout() {
         sceneState.monitors = visibleMonitors(for: sceneState.layoutMode)
         sceneState.resetLayout()
-        applyVirtualDisplayArrangement()
     }
 
     private func visibleMonitors(for mode: WorkspaceLayoutMode) -> [MonitorSurface] {
-        switch mode {
-        case .twoScreens:
-            if allVirtualMonitors.count >= 3 {
-                return [allVirtualMonitors[1], allVirtualMonitors[2]]
-            }
-            return Array(allVirtualMonitors.prefix(2))
-        case .threeScreens:
-            return allVirtualMonitors
-        }
+        let virtualByName = Dictionary(uniqueKeysWithValues: allVirtualMonitors.map { ($0.name, $0) })
+        return VirtualDisplayManager
+            .desiredDisplayNames(for: mode)
+            .compactMap { virtualByName[$0] }
     }
 
     private func scheduleWindowPlacementRefresh(afterNanoseconds delay: UInt64 = 350_000_000) {
@@ -725,69 +1008,33 @@ final class AppController: NSObject, NSApplicationDelegate {
             return
         }
 
-        Task { @MainActor in
+        windowPlacementRefreshTask?.cancel()
+        windowPlacementRefreshTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: delay)
-            windowPlacementCoordinator.placeVisibleWindows(on: sceneState.monitors)
-        }
-    }
-
-    private func applyVirtualDisplayArrangement() {
-        guard allVirtualMonitors.count >= 2 else {
-            return
-        }
-
-        let monitorsByName = Dictionary(uniqueKeysWithValues: allVirtualMonitors.map { ($0.name, $0) })
-        guard let centerMonitor = monitorsByName["XR Center"],
-              let rightMonitor = monitorsByName["XR Right"]
-        else {
-            return
-        }
-
-        var configuration: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&configuration) == .success,
-              let configuration
-        else {
-            return
-        }
-
-        let centerBounds = CGDisplayBounds(centerMonitor.id)
-        let centerWidth = Int32(centerBounds.width.rounded())
-        let centerHeight = Int32(centerBounds.height.rounded())
-        let hiddenYOffset = -(centerHeight + 240)
-
-        switch sceneState.layoutMode {
-        case .twoScreens:
-            CGConfigureDisplayOrigin(configuration, centerMonitor.id, 0, 0)
-            CGConfigureDisplayOrigin(configuration, rightMonitor.id, centerWidth, 0)
-            if let leftMonitor = monitorsByName["XR Left"] {
-                CGConfigureDisplayOrigin(configuration, leftMonitor.id, 0, hiddenYOffset)
-            }
-        case .threeScreens:
-            guard let leftMonitor = monitorsByName["XR Left"] else {
-                CGCancelDisplayConfiguration(configuration)
+            guard let self, self.workspaceWindowController != nil else {
                 return
             }
-            let leftBounds = CGDisplayBounds(leftMonitor.id)
-            let leftWidth = Int32(leftBounds.width.rounded())
-            CGConfigureDisplayOrigin(configuration, leftMonitor.id, 0, 0)
-            CGConfigureDisplayOrigin(configuration, centerMonitor.id, leftWidth, 0)
-            CGConfigureDisplayOrigin(configuration, rightMonitor.id, leftWidth + Int32(centerBounds.width.rounded()), 0)
-        }
-
-        let result = CGCompleteDisplayConfiguration(configuration, .forAppOnly)
-        if result != .success {
-            CGCancelDisplayConfiguration(configuration)
+            self.windowPlacementCoordinator.placeVisibleWindows(on: self.sceneState.monitors)
+            self.windowPlacementRefreshTask = nil
         }
     }
 
-    private func scheduleCursorPlacement(force: Bool, afterNanoseconds delay: UInt64 = 120_000_000) {
+    private func scheduleCursorPlacement(
+        force: Bool,
+        afterNanoseconds delay: UInt64 = 120_000_000
+    ) {
         guard !sceneState.monitors.isEmpty else {
             return
         }
 
-        Task { @MainActor in
+        cursorPlacementTask?.cancel()
+        cursorPlacementTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: delay)
-            placeCursorInsideVisibleWorkspaceIfNeeded(force: force)
+            guard let self else {
+                return
+            }
+            self.placeCursorInsideVisibleWorkspaceIfNeeded(force: force)
+            self.cursorPlacementTask = nil
         }
     }
 
@@ -818,8 +1065,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func preferredCursorMonitor() -> MonitorSurface? {
         switch sceneState.layoutMode {
         case .twoScreens:
-            return sceneState.monitors.first
-        case .threeScreens:
+            return sceneState.monitors.first(where: { $0.name == "XR Center" }) ?? sceneState.monitors.first
+        case .threeScreens, .fourScreens, .fiveScreens:
             return sceneState.monitors.first(where: { $0.name == "XR Center" }) ?? sceneState.monitors.first
         }
     }

@@ -207,16 +207,15 @@ final class HeadPoseEstimator {
     }
 
     var overlayStatus: String? {
-        guard isCalibrating else {
-            return nil
-        }
+        if isCalibrating {
+            guard let calibrationStartedAt else {
+                return "Waiting for XREAL head-tracking data..."
+            }
 
-        guard let calibrationStartedAt else {
-            return "Waiting for XREAL head-tracking data..."
+            let progress = min(Date().timeIntervalSince(calibrationStartedAt) / calibrationDuration, 1)
+            return "Calibrating for drift... \(Int(progress * 100))%"
         }
-
-        let progress = min(Date().timeIntervalSince(calibrationStartedAt) / calibrationDuration, 1)
-        return "Calibrating for drift... \(Int(progress * 100))%"
+        return nil
     }
 
     var isReady: Bool {
@@ -256,7 +255,8 @@ final class HeadPoseEstimator {
     }
 
     private func updateFilteredPose(dt: TimeInterval) {
-        let targetPitch = shapedAngle(rawAngle: pitch - zeroPitch, gain: pitchScale, limit: pitchLimit)
+        let rawPitch = wrap(angle: pitch - zeroPitch)
+        let targetPitch = shapedAngle(rawAngle: rawPitch, gain: pitchScale, limit: pitchLimit)
         let targetYaw = shapedAngle(rawAngle: yaw - zeroYaw, gain: yawScale, limit: yawLimit)
         let targetRoll = shapedAngle(rawAngle: roll - zeroRoll, gain: rollScale, limit: rollLimit)
 

@@ -63,15 +63,15 @@ final class WindowPlacementCoordinator {
     }
 
     private func preferredMonitorOrder(from monitors: [MonitorSurface]) -> [MonitorSurface] {
-        let sorted = monitors.sorted { lhs, rhs in
-            lhs.yawDegrees < rhs.yawDegrees
+        let byName = Dictionary(uniqueKeysWithValues: monitors.map { ($0.name, $0) })
+        let preferredNames = ["XR Center", "XR Left", "XR Right", "XR Top", "XR Bottom"]
+        let preferredOrder = preferredNames.compactMap { byName[$0] }
+        guard preferredOrder.count == monitors.count else {
+            return preferredOrder + monitors.filter { monitor in
+                !preferredOrder.contains(where: { $0.id == monitor.id })
+            }
         }
-
-        guard sorted.count >= 3 else {
-            return sorted
-        }
-
-        return [sorted[1], sorted[0], sorted[2]]
+        return preferredOrder
     }
 
     private func targetFrame(for monitor: MonitorSurface) -> CGRect {

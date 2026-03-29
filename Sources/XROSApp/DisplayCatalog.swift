@@ -43,6 +43,14 @@ enum DisplayCatalog {
         }
     }
 
+    static func display(id: CGDirectDisplayID) -> DisplayDescriptor? {
+        allDisplays().first(where: { $0.id == id })
+    }
+
+    static func virtualDisplays() -> [DisplayDescriptor] {
+        allDisplays().filter(\.isVirtual)
+    }
+
     static func preferredXRDisplay() -> DisplayDescriptor? {
         let xrDisplays = allDisplays()
             .filter { !$0.isVirtual }
@@ -51,6 +59,20 @@ enum DisplayCatalog {
             score(lhs) > score(rhs)
         }
         return ranked.first
+    }
+
+    static func preferredDesktopCenterDisplay(excluding excludedIDs: Set<CGDirectDisplayID>) -> DisplayDescriptor? {
+        let displays = allDisplays()
+            .filter { !excludedIDs.contains($0.id) }
+            .filter { !$0.isVirtual }
+            .filter { !isLikelyXRDisplay($0) }
+
+        let builtin = displays.filter(\.isBuiltin)
+        if let preferredBuiltin = builtin.sorted(by: desktopScore).first {
+            return preferredBuiltin
+        }
+
+        return displays.sorted(by: desktopScore).first
     }
 
     static func screen(for id: CGDirectDisplayID) -> NSScreen? {
@@ -80,9 +102,27 @@ enum DisplayCatalog {
         return value
     }
 
-    private static func isLikelyXRDisplay(_ display: DisplayDescriptor) -> Bool {
+    static func isLikelyXRDisplay(_ display: DisplayDescriptor) -> Bool {
         let lowercasedName = display.name.lowercased()
         return lowercasedName.contains("xreal") || lowercasedName.contains("nreal")
+    }
+
+    private static func desktopScore(_ lhs: DisplayDescriptor, _ rhs: DisplayDescriptor) -> Bool {
+        scoreDesktop(lhs) > scoreDesktop(rhs)
+    }
+
+    private static func scoreDesktop(_ display: DisplayDescriptor) -> Int {
+        var value = 0
+        if display.isBuiltin {
+            value += 100
+        }
+        if !display.isVirtual {
+            value += 10
+        }
+        if display.bounds.width >= 1400 {
+            value += 5
+        }
+        return value
     }
 
     private static func isOSXRVirtualDisplay(id: CGDirectDisplayID, name: String) -> Bool {
@@ -91,7 +131,7 @@ enum DisplayCatalog {
         }
 
         switch name.lowercased() {
-        case "xr left", "xr center", "xr right":
+        case "xr left", "xr center", "xr right", "xr top", "xr bottom":
             return true
         default:
             return false

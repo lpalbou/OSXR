@@ -216,9 +216,16 @@ final class WorkspaceRenderer: NSObject, MTKViewDelegate {
 
 @MainActor
 final class WorkspaceWindowController {
+    enum OverlayStyle {
+        case standard
+        case calibration
+    }
+
     let window: NSWindow
     let renderer: WorkspaceRenderer
 
+    private let overlayBackdropView = NSVisualEffectView(frame: .zero)
+    private let overlayCardView = NSVisualEffectView(frame: .zero)
     private let overlayLabel = NSTextField(labelWithString: "")
 
     init(screen: NSScreen, sceneState: SceneState, headPoseEstimator: HeadPoseEstimator) throws {
@@ -229,7 +236,7 @@ final class WorkspaceWindowController {
         renderer = try WorkspaceRenderer(device: device, sceneState: sceneState, headPoseEstimator: headPoseEstimator)
 
         let workspaceFrame = screen.frame
-        let contentView = NSView(frame: workspaceFrame)
+        let contentView = NSView(frame: CGRect(origin: .zero, size: workspaceFrame.size))
         let metalView = MTKView(frame: contentView.bounds, device: device)
         metalView.autoresizingMask = [.width, .height]
         metalView.preferredFramesPerSecond = 120
@@ -240,24 +247,63 @@ final class WorkspaceWindowController {
         metalView.delegate = renderer
         contentView.addSubview(metalView)
 
+        overlayBackdropView.frame = contentView.bounds
+        overlayBackdropView.autoresizingMask = [.width, .height]
+        overlayBackdropView.material = .hudWindow
+        overlayBackdropView.state = .active
+        overlayBackdropView.blendingMode = .behindWindow
+        overlayBackdropView.wantsLayer = true
+        overlayBackdropView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.16).cgColor
+        overlayBackdropView.isHidden = true
+        contentView.addSubview(overlayBackdropView)
+
+        overlayCardView.frame = CGRect(
+            x: max((workspaceFrame.width - 720) * 0.5, 40),
+            y: max((workspaceFrame.height - 180) * 0.5, 80),
+            width: min(720, workspaceFrame.width - 80),
+            height: 180
+        )
+        overlayCardView.autoresizingMask = [
+            .minXMargin, .maxXMargin, .minYMargin, .maxYMargin,
+        ]
+        overlayCardView.material = .hudWindow
+        overlayCardView.state = .active
+        overlayCardView.blendingMode = .withinWindow
+        overlayCardView.wantsLayer = true
+        overlayCardView.layer?.cornerRadius = 24
+        overlayCardView.layer?.borderWidth = 1
+        overlayCardView.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        overlayCardView.isHidden = true
+        contentView.addSubview(overlayCardView)
+
         overlayLabel.alignment = .center
         overlayLabel.textColor = .white
-        overlayLabel.font = NSFont.monospacedSystemFont(ofSize: 22, weight: .semibold)
-        overlayLabel.frame = CGRect(x: 40, y: 40, width: workspaceFrame.width - 80, height: 44)
-        overlayLabel.autoresizingMask = [.width, .minYMargin]
+        overlayLabel.font = NSFont.monospacedSystemFont(ofSize: 28, weight: .semibold)
+        overlayLabel.frame = CGRect(
+            x: 36,
+            y: 40,
+            width: overlayCardView.frame.width - 72,
+            height: overlayCardView.frame.height - 80
+        )
+        overlayLabel.autoresizingMask = [.width, .height]
+        overlayLabel.lineBreakMode = .byWordWrapping
+        overlayLabel.maximumNumberOfLines = 0
+        overlayLabel.cell?.wraps = true
+        overlayLabel.cell?.usesSingleLineMode = false
         overlayLabel.isHidden = true
-        overlayLabel.wantsLayer = true
-        overlayLabel.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.65).cgColor
-        overlayLabel.layer?.cornerRadius = 10
-        contentView.addSubview(overlayLabel)
+        overlayCardView.addSubview(overlayLabel)
 
+        // When passing a specific `screen:`, the `contentRect` origin is interpreted in that
+        // screen's coordinate space (not global display coordinates). Use (0,0) here and then
+        // explicitly set the global frame.
         window = XRWorkspaceWindow(
-            contentRect: workspaceFrame,
+            contentRect: CGRect(origin: .zero, size: workspaceFrame.size),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false,
             screen: screen
         )
+        window.setFrame(workspaceFrame, display: true)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.level = .screenSaver
@@ -273,9 +319,40 @@ final class WorkspaceWindowController {
         window.orderFrontRegardless()
     }
 
-    func setOverlayText(_ text: String?) {
+    func setOverlayText(_ text: String?, style: OverlayStyle = .standard) {
         let resolved = text ?? ""
         overlayLabel.stringValue = resolved
-        overlayLabel.isHidden = resolved.isEmpty
+        let isVisible = !resolved.isEmpty
+        overlayLabel.isHidden = !isVisible
+        overlayCardView.isHidden = !isVisible
+        overlayBackdropView.isHidden = !isVisible || style != .calibration
+
+        switch style {
+        case .standard:
+            overlayCardView.material = .menu
+            overlayCardView.frame.size.height = 120
+            overlayCardView.frame.origin = CGPoint(
+                x: max((window.frame.width - overlayCardView.frame.width) * 0.5, 40),
+                y: max((window.frame.height * 0.18), 60)
+            )
+            overlayLabel.font = NSFont.monospacedSystemFont(ofSize: 22, weight: .semibold)
+            overlayBackdropView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.08).cgColor
+        case .calibration:
+            overlayCardView.material = .hudWindow
+            overlayCardView.frame.size.height = 180
+            overlayCardView.frame.origin = CGPoint(
+                x: max((window.frame.width - overlayCardView.frame.width) * 0.5, 40),
+                y: max((window.frame.height - overlayCardView.frame.height) * 0.5, 80)
+            )
+            overlayLabel.font = NSFont.monospacedSystemFont(ofSize: 28, weight: .semibold)
+            overlayBackdropView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.16).cgColor
+        }
+
+        overlayLabel.frame = CGRect(
+            x: 36,
+            y: 40,
+            width: overlayCardView.frame.width - 72,
+            height: overlayCardView.frame.height - 80
+        )
     }
 }

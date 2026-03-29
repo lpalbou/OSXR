@@ -17,12 +17,28 @@ enum VirtualDisplayManagerError: LocalizedError {
 }
 
 final class VirtualDisplayManager {
-    func createDefaultWorkspace(layoutMode: WorkspaceLayoutMode) throws -> [MonitorSurface] {
+    static func desiredDisplayNames(for layoutMode: WorkspaceLayoutMode) -> [String] {
+        switch layoutMode {
+        case .twoScreens:
+            return ["XR Center", "XR Right"]
+        case .threeScreens:
+            return ["XR Left", "XR Center", "XR Right"]
+        case .fourScreens:
+            return ["XR Left", "XR Center", "XR Right", "XR Top"]
+        case .fiveScreens:
+            return ["XR Left", "XR Center", "XR Right", "XR Top", "XR Bottom"]
+        }
+    }
+
+    func createDefaultWorkspace(
+        layoutMode: WorkspaceLayoutMode,
+        preferredMainDisplayID: CGDirectDisplayID
+    ) throws -> [MonitorSurface] {
         guard XRVirtualDisplayBridgeIsAvailable() else {
             throw VirtualDisplayManagerError.privateAPIUnavailable
         }
 
-        let desiredNames = ["XR Left", "XR Center", "XR Right"]
+        let desiredNames = Self.desiredDisplayNames(for: layoutMode)
 
         // macOS currently places these private virtual displays in reverse creation order,
         // so create them right-to-left and then return them in the user-facing order.
@@ -36,6 +52,7 @@ final class VirtualDisplayManager {
                 1080,
                 110,
                 60,
+                false,
                 false,
                 name,
                 &error
@@ -55,9 +72,12 @@ final class VirtualDisplayManager {
                 pitchDegrees: 0,
                 distanceMeters: 1.1,
                 widthMeters: 1.0,
-                lateralOffsetMeters: 0
+                lateralOffsetMeters: 0,
+                verticalOffsetMeters: 0
             ))
         }
+
+        XRVirtualDisplayBridgeNormalizeAll(preferredMainDisplayID)
 
         let byName = Dictionary(uniqueKeysWithValues: created.map { ($0.name, $0) })
         return desiredNames.compactMap { byName[$0] }

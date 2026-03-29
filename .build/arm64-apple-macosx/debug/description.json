@@ -32,6 +32,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift"
         },
         {
@@ -64,6 +68,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift"
         },
         {
@@ -89,6 +97,7 @@
       "objects" : [
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o",
@@ -97,6 +106,7 @@
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o",
+        "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o",
         "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o"
       ],
@@ -168,6 +178,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o"
         },
         {
@@ -200,6 +214,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o"
         },
         {
@@ -215,6 +233,7 @@
       "sources" : [
         "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift",
@@ -223,6 +242,7 @@
         "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift",
+        "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift",
         "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift"
       ],
@@ -243,6 +263,7 @@
       "-c",
       "/Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift",
@@ -251,6 +272,7 @@
       "/Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift",
+      "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift",
       "/Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift",
       "-I",
@@ -350,6 +372,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift"
         },
         {
@@ -379,6 +405,10 @@
         {
           "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift"
         },
         {
           "kind" : "file",
@@ -422,6 +452,10 @@
         },
         {
           "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swift.o"
+        },
+        {
+          "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o"
         },
         {
@@ -451,6 +485,10 @@
         {
           "kind" : "file",
           "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swift.o"
         },
         {
           "kind" : "file",

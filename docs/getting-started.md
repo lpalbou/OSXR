@@ -12,7 +12,7 @@ It is a native macOS app, but it is not a macOS display driver. It behaves like 
 - Xcode / Command Line Tools with Swift 6 support
 - XREAL One Pro connected to the Mac
 - Screen Recording permission
-- Accessibility permission
+- Accessibility permission for automatic window placement and rescue
 
 ## Build
 
@@ -56,7 +56,7 @@ Without it:
 
 ### Accessibility
 
-This is required because `OSXR` uses Accessibility APIs to move and rescue windows back onto the visible XR monitors.
+This is optional, but strongly recommended, because `OSXR` uses Accessibility APIs to move and rescue windows back onto the visible XR monitors.
 
 Without it:
 

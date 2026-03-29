@@ -1,5 +1,6 @@
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/AppController.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swift.o
+/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HeadPoseEstimator.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/HotkeyCenter.swift.o
@@ -8,6 +9,7 @@
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/VirtualDisplayManager.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WindowPlacementCoordinator.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swift.o
+/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XROSMain.swift.o
 /Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XRVirtualDisplayBridge.build/XRVirtualDisplayBridge.m.o

@@ -55,7 +55,7 @@ Important caveat:
 - Xcode / Command Line Tools with Swift 6 toolchain support
 - XREAL One Pro connected to the Mac
 - Screen Recording permission
-- Accessibility permission
+- Accessibility permission for automatic window placement and rescue
 
 ## Installation
 

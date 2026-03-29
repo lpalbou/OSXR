@@ -1,5 +1,6 @@
 /Users/albou/projects/xr-os/Sources/XROSApp/AppController.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/DisplayCatalog.swift
+/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/HeadPoseEstimator.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/HotkeyCenter.swift
@@ -8,5 +9,6 @@
 /Users/albou/projects/xr-os/Sources/XROSApp/VirtualDisplayManager.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/WindowPlacementCoordinator.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceRenderer.swift
+/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift
 /Users/albou/projects/xr-os/Sources/XROSApp/XROSMain.swift

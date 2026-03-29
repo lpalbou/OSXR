@@ -16,6 +16,13 @@
     "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.swiftdeps",
     "diagnostics": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayCatalog.dia"
   },
+  "/Users/albou/projects/xr-os/Sources/XROSApp/DisplayObserver.swift": {
+    "dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.d",
+    "object": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swift.o",
+    "swiftmodule": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver~partial.swiftmodule",
+    "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.swiftdeps",
+    "diagnostics": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/DisplayObserver.dia"
+  },
   "/Users/albou/projects/xr-os/Sources/XROSApp/FocusRouter.swift": {
     "dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.d",
     "object": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/FocusRouter.swift.o",
@@ -71,6 +78,13 @@
     "swiftmodule": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer~partial.swiftmodule",
     "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.swiftdeps",
     "diagnostics": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceRenderer.dia"
+  },
+  "/Users/albou/projects/xr-os/Sources/XROSApp/WorkspaceSession.swift": {
+    "dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.d",
+    "object": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swift.o",
+    "swiftmodule": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession~partial.swiftmodule",
+    "swift-dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.swiftdeps",
+    "diagnostics": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/WorkspaceSession.dia"
   },
   "/Users/albou/projects/xr-os/Sources/XROSApp/XREALIMUClient.swift": {
     "dependencies": "/Users/albou/projects/xr-os/.build/arm64-apple-macosx/debug/XROSApp.build/XREALIMUClient.d",

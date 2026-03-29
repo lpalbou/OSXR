@@ -74,8 +74,11 @@ static NSError *XRVirtualDisplayError(NSString *description) {
                            }];
 }
 
-static void XRVirtualDisplayNormalizeConfiguration(CGDirectDisplayID createdDisplayID,
-                                                   CGDirectDisplayID preferredMainDisplayID) {
+static BOOL XRVirtualDisplayRegistryContains(CGDirectDisplayID displayID) {
+    return XRVirtualDisplayRegistry()[@(displayID)] != nil;
+}
+
+static void XRVirtualDisplayNormalizeConfiguration(CGDirectDisplayID preferredMainDisplayID) {
     CGDisplayConfigRef config = NULL;
     if (CGBeginDisplayConfiguration(&config) != kCGErrorSuccess) {
         return;
@@ -83,7 +86,10 @@ static void XRVirtualDisplayNormalizeConfiguration(CGDirectDisplayID createdDisp
 
     BOOL needsCommit = NO;
 
-    if (CGMainDisplayID() == createdDisplayID && preferredMainDisplayID != createdDisplayID) {
+    CGDirectDisplayID mainDisplayID = CGMainDisplayID();
+    if (XRVirtualDisplayRegistryContains(mainDisplayID) &&
+        preferredMainDisplayID != 0 &&
+        preferredMainDisplayID != mainDisplayID) {
         CGConfigureDisplayOrigin(config, preferredMainDisplayID, 0, 0);
         needsCommit = YES;
     }
@@ -94,24 +100,31 @@ static void XRVirtualDisplayNormalizeConfiguration(CGDirectDisplayID createdDisp
     displayCount = MIN(displayCount, 32);
     CGGetOnlineDisplayList(displayCount, onlineDisplays, &displayCount);
 
-    BOOL createdDisplayParticipatesInMirrorSet = CGDisplayIsInMirrorSet(createdDisplayID);
-    if (!createdDisplayParticipatesInMirrorSet) {
-        for (UInt32 index = 0; index < displayCount; index++) {
-            CGDirectDisplayID displayID = onlineDisplays[index];
-            if (displayID == createdDisplayID) {
-                continue;
-            }
-            if (CGDisplayMirrorsDisplay(displayID) == createdDisplayID ||
-                CGDisplayMirrorsDisplay(createdDisplayID) == displayID) {
-                createdDisplayParticipatesInMirrorSet = YES;
-                break;
+    for (UInt32 targetIndex = 0; targetIndex < displayCount; targetIndex++) {
+        CGDirectDisplayID createdDisplayID = onlineDisplays[targetIndex];
+        if (!XRVirtualDisplayRegistryContains(createdDisplayID)) {
+            continue;
+        }
+
+        BOOL createdDisplayParticipatesInMirrorSet = CGDisplayIsInMirrorSet(createdDisplayID);
+        if (!createdDisplayParticipatesInMirrorSet) {
+            for (UInt32 index = 0; index < displayCount; index++) {
+                CGDirectDisplayID displayID = onlineDisplays[index];
+                if (displayID == createdDisplayID) {
+                    continue;
+                }
+                if (CGDisplayMirrorsDisplay(displayID) == createdDisplayID ||
+                    CGDisplayMirrorsDisplay(createdDisplayID) == displayID) {
+                    createdDisplayParticipatesInMirrorSet = YES;
+                    break;
+                }
             }
         }
-    }
 
-    if (createdDisplayParticipatesInMirrorSet) {
-        CGConfigureDisplayMirrorOfDisplay(config, createdDisplayID, kCGNullDirectDisplay);
-        needsCommit = YES;
+        if (createdDisplayParticipatesInMirrorSet) {
+            CGConfigureDisplayMirrorOfDisplay(config, createdDisplayID, kCGNullDirectDisplay);
+            needsCommit = YES;
+        }
     }
 
     if (needsCommit) {
@@ -133,6 +146,7 @@ uint32_t XRVirtualDisplayBridgeCreate(uint32_t width,
                                       uint32_t pixelsPerInch,
                                       double refreshRate,
                                       BOOL hiDPI,
+                                      BOOL normalizeConfiguration,
                                       NSString *name,
                                       NSError **error) {
     static uint32_t serialNumber = 1;
@@ -200,7 +214,9 @@ uint32_t XRVirtualDisplayBridgeCreate(uint32_t width,
     }
 
     XRVirtualDisplayRegistry()[@(display.displayID)] = display;
-    XRVirtualDisplayNormalizeConfiguration(display.displayID, preferredMainDisplayID);
+    if (normalizeConfiguration) {
+        XRVirtualDisplayNormalizeConfiguration(preferredMainDisplayID);
+    }
     serialNumber += 1;
     return display.displayID;
 }
@@ -213,6 +229,10 @@ BOOL XRVirtualDisplayBridgeDestroy(uint32_t displayID) {
 
     [XRVirtualDisplayRegistry() removeObjectForKey:key];
     return YES;
+}
+
+void XRVirtualDisplayBridgeNormalizeAll(uint32_t preferredMainDisplayID) {
+    XRVirtualDisplayNormalizeConfiguration(preferredMainDisplayID);
 }
 
 void XRVirtualDisplayBridgeDestroyAll(void) {
